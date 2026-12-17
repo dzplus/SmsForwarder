@@ -8,12 +8,10 @@ import android.widget.AdapterView
 import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.RadioGroup
-import android.widget.TextView
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import cn.ppps.forwarder.App.Companion.CALL_TYPE_MAP
 import cn.ppps.forwarder.R
 import cn.ppps.forwarder.adapter.SenderRecyclerAdapter
 import cn.ppps.forwarder.adapter.base.ItemMoveCallback
@@ -39,27 +37,20 @@ import cn.ppps.forwarder.utils.CHECK_START_WITH
 import cn.ppps.forwarder.utils.CommonUtils
 import cn.ppps.forwarder.utils.DataProvider
 import cn.ppps.forwarder.utils.EVENT_TOAST_ERROR
-import cn.ppps.forwarder.utils.FILED_CALL_TYPE
-import cn.ppps.forwarder.utils.FILED_INFORM_CONTENT
 import cn.ppps.forwarder.utils.FILED_MSG_CONTENT
 import cn.ppps.forwarder.utils.FILED_MULTI_MATCH
-import cn.ppps.forwarder.utils.FILED_PACKAGE_NAME
 import cn.ppps.forwarder.utils.FILED_PHONE_NUM
 import cn.ppps.forwarder.utils.FILED_TRANSPOND_ALL
-import cn.ppps.forwarder.utils.FILED_UID
 import cn.ppps.forwarder.utils.KEY_RULE_CLONE
 import cn.ppps.forwarder.utils.KEY_RULE_ID
 import cn.ppps.forwarder.utils.KEY_RULE_TYPE
 import cn.ppps.forwarder.utils.Log
-import cn.ppps.forwarder.utils.PhoneUtils
 import cn.ppps.forwarder.utils.SENDER_LOGIC_ALL
 import cn.ppps.forwarder.utils.SENDER_LOGIC_UNTIL_FAIL
 import cn.ppps.forwarder.utils.SENDER_LOGIC_UNTIL_SUCCESS
-import cn.ppps.forwarder.utils.SP_RULE_TEST_CALL_TYPE
 import cn.ppps.forwarder.utils.SP_RULE_TEST_CONTENT
 import cn.ppps.forwarder.utils.SP_RULE_TEST_FROM
 import cn.ppps.forwarder.utils.SP_RULE_TEST_SIM_SLOT
-import cn.ppps.forwarder.utils.SP_RULE_TEST_TITLE
 import cn.ppps.forwarder.utils.STATUS_OFF
 import cn.ppps.forwarder.utils.STATUS_ON
 import cn.ppps.forwarder.utils.SendUtils
@@ -77,7 +68,6 @@ import com.xuexiang.xui.widget.dialog.materialdialog.DialogAction
 import com.xuexiang.xui.widget.dialog.materialdialog.MaterialDialog
 import com.xuexiang.xui.widget.picker.widget.builder.OptionsPickerBuilder
 import com.xuexiang.xui.widget.picker.widget.listener.OnOptionsSelectListener
-import com.xuexiang.xui.widget.spinner.materialspinner.MaterialSpinner
 import com.xuexiang.xutil.resource.ResUtils.getColors
 import com.xuexiang.xutil.resource.ResUtils.getDrawable
 import io.reactivex.SingleObserver
@@ -95,8 +85,6 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
     private var titleBar: TitleBar? = null
     private val viewModel by viewModels<RuleViewModel> { BaseViewModelFactory(context) }
 
-    private var callType = 1
-    private var callTypeIndex = 0
 
     //免打扰(禁用转发)时间段
     private val mTimeOption = DataProvider.timePeriodOption
@@ -147,13 +135,7 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
      * 初始化控件
      */
     override fun initViews() {
-        run {
-            titleBar?.setTitle(R.string.sms_rule)
-            binding!!.rbCallType.visibility = View.GONE
-            binding!!.rbPackageName.visibility = View.GONE
-            binding!!.rbUid.visibility = View.GONE
-            binding!!.rbInformContent.visibility = View.GONE
-        }
+        titleBar?.setTitle(R.string.sms_rule)
 
         CommonUtils.createTagButtons(requireContext(), binding!!.glSmsTemplate, binding!!.etSmsTemplate)
         if (ruleId <= 0) {
@@ -181,7 +163,6 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
             when (checkedId) {
                 R.id.rb_transpond_all -> {
                     binding!!.rgCheck.check(R.id.rb_is)
-                    binding!!.spCallType.visibility = View.GONE
                     binding!!.tvMuRuleTips.visibility = View.GONE
                     binding!!.layoutMatchType.visibility = View.GONE
                     binding!!.layoutMatchValue.visibility = View.GONE
@@ -189,24 +170,13 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
 
                 R.id.rb_multi_match -> {
                     binding!!.rgCheck.check(R.id.rb_is)
-                    binding!!.spCallType.visibility = View.GONE
                     binding!!.tvMuRuleTips.visibility = View.VISIBLE
                     binding!!.layoutMatchType.visibility = View.GONE
                     binding!!.layoutMatchValue.visibility = View.VISIBLE
                     binding!!.etValue.visibility = View.VISIBLE
                 }
 
-                R.id.rb_call_type -> {
-                    binding!!.rgCheck.check(R.id.rb_is)
-                    binding!!.tvMuRuleTips.visibility = View.GONE
-                    binding!!.layoutMatchType.visibility = View.GONE
-                    binding!!.layoutMatchValue.visibility = View.VISIBLE
-                    binding!!.etValue.visibility = View.GONE
-                    binding!!.spCallType.visibility = View.VISIBLE
-                }
-
                 else -> {
-                    binding!!.spCallType.visibility = View.GONE
                     binding!!.tvMuRuleTips.visibility = View.GONE
                     binding!!.layoutMatchType.visibility = View.VISIBLE
                     binding!!.layoutMatchValue.visibility = View.VISIBLE
@@ -461,11 +431,6 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
                     binding!!.rgCheck2.check(checkId)
                 }
                 binding!!.etValue.setText(rule.value)
-                if (ruleType == "call" && rule.filed == FILED_CALL_TYPE) {
-                    callType = rule.value.toInt()
-                    callTypeIndex = callType - 1
-                    binding!!.spCallType.selectedIndex = callTypeIndex
-                }
                 binding!!.sbSmsTemplate.isChecked = !TextUtils.isEmpty(rule.smsTemplate.trim())
                 binding!!.etSmsTemplate.setText(rule.smsTemplate.trim())
                 binding!!.sbRegexReplace.isChecked = !TextUtils.isEmpty(rule.regexReplace.trim())
@@ -513,10 +478,6 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
         val filed = when (binding!!.rgFiled.checkedRadioButtonId) {
             R.id.rb_content -> FILED_MSG_CONTENT
             R.id.rb_phone -> FILED_PHONE_NUM
-            R.id.rb_call_type -> FILED_CALL_TYPE
-            R.id.rb_package_name -> FILED_PACKAGE_NAME
-            R.id.rb_uid -> FILED_UID
-            R.id.rb_inform_content -> FILED_INFORM_CONTENT
             R.id.rb_multi_match -> FILED_MULTI_MATCH
             else -> FILED_TRANSPOND_ALL
         }
@@ -529,12 +490,7 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
             else -> CHECK_IS
         }
         var value = binding!!.etValue.text.toString().trim()
-        if (FILED_CALL_TYPE == filed) {
-            value = callType.toString()
-            if (callType !in 1..6) {
-                throw Exception(getString(R.string.invalid_call_type))
-            }
-        } else if (FILED_TRANSPOND_ALL != filed && TextUtils.isEmpty(value)) {
+        if (FILED_TRANSPOND_ALL != filed && TextUtils.isEmpty(value)) {
             throw Exception(getString(R.string.invalid_match_value))
         }
         if (FILED_MULTI_MATCH == filed) {
@@ -586,7 +542,7 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
         val ruleTitle = binding!!.etTitle.text.toString().trim()
         return Rule(
             ruleId,
-            ruleType,
+            "sms",
             filed,
             check,
             value,
@@ -646,71 +602,21 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
 
     private fun testRule(rule: Rule) {
         val dialogTest = View.inflate(requireContext(), R.layout.dialog_rule_test, null)
-        val tvSimSlot = dialogTest.findViewById<TextView>(R.id.tv_sim_slot)
         val rgSimSlot = dialogTest.findViewById<RadioGroup>(R.id.rg_sim_slot)
-        val tvFrom = dialogTest.findViewById<TextView>(R.id.tv_from)
         val etFrom = dialogTest.findViewById<EditText>(R.id.et_from)
-        val tvTitle = dialogTest.findViewById<TextView>(R.id.tv_title)
-        val etTitle = dialogTest.findViewById<EditText>(R.id.et_title)
-        val tvContent = dialogTest.findViewById<TextView>(R.id.tv_content)
         val etContent = dialogTest.findViewById<EditText>(R.id.et_content)
-        //通话类型
-        val tvCallType = dialogTest.findViewById<TextView>(R.id.tv_call_type)
-        val spCallType = dialogTest.findViewById<MaterialSpinner>(R.id.sp_call_type)
-        var callTypeTest = callType
-        var callTypeIndexTest = callTypeIndex
-
-        //测试弹窗填写内容缓存（按ruleType区分）
-        var cacheSimSlot: Int by SharedPreference(SP_RULE_TEST_SIM_SLOT + ruleType, 0)
-        var cacheFrom: String by SharedPreference(SP_RULE_TEST_FROM + ruleType, "")
-        var cacheTitle: String by SharedPreference(SP_RULE_TEST_TITLE + ruleType, "")
-        var cacheContent: String by SharedPreference(SP_RULE_TEST_CONTENT + ruleType, "")
-        var cacheCallType: Int by SharedPreference(SP_RULE_TEST_CALL_TYPE + ruleType, callType)
-
-        //自动填充上次填写的内容
+        var cacheSimSlot: Int by SharedPreference(SP_RULE_TEST_SIM_SLOT + "sms", 0)
+        var cacheFrom: String by SharedPreference(SP_RULE_TEST_FROM + "sms", "")
+        var cacheContent: String by SharedPreference(SP_RULE_TEST_CONTENT + "sms", "")
         rgSimSlot.check(if (cacheSimSlot == 1) R.id.rb_sim_slot_2 else R.id.rb_sim_slot_1)
         etFrom.setText(cacheFrom)
-        etTitle.setText(cacheTitle)
         etContent.setText(cacheContent)
-        val cacheCallTypeIndex = CALL_TYPE_MAP.keys.toList().indexOf(cacheCallType.toString())
-        if (cacheCallTypeIndex != -1) {
-            callTypeTest = cacheCallType
-            callTypeIndexTest = cacheCallTypeIndex
-        }
-
-        if ("app" == ruleType) {
-            tvSimSlot.visibility = View.GONE
-            rgSimSlot.visibility = View.GONE
-            tvTitle.visibility = View.VISIBLE
-            etTitle.visibility = View.VISIBLE
-            tvFrom.setText(R.string.test_package_name)
-            tvContent.setText(R.string.test_inform_content)
-            tvCallType.visibility = View.GONE
-            spCallType.visibility = View.GONE
-        } else if ("call" == ruleType) {
-            tvContent.visibility = View.GONE
-            etContent.visibility = View.GONE
-            tvCallType.visibility = View.VISIBLE
-            spCallType.visibility = View.VISIBLE
-            spCallType.setItems(CALL_TYPE_MAP.values.toList())
-            spCallType.setOnItemSelectedListener { _: MaterialSpinner?, _: Int, _: Long, item: Any ->
-                CALL_TYPE_MAP.forEach {
-                    if (it.value == item) callTypeTest = it.key.toInt()
-                }
-            }
-            spCallType.setOnNothingSelectedListener {
-                callTypeTest = callType
-                callTypeIndexTest = callTypeIndex
-                spCallType.selectedIndex = callTypeIndexTest
-            }
-            spCallType.selectedIndex = callTypeIndexTest
-        }
 
         MaterialDialog.Builder(requireContext()).iconRes(android.R.drawable.ic_dialog_email).title(R.string.rule_tester).customView(dialogTest, true).cancelable(false).autoDismiss(false).neutralText(R.string.action_back).neutralColor(getColors(R.color.darkGrey)).onNeutral { dialog: MaterialDialog?, _: DialogAction? ->
             dialog?.dismiss()
         }.positiveText(R.string.action_test).onPositive { _: MaterialDialog?, _: DialogAction? ->
             try {
-                val simSlot = when (if (ruleType == "app") -1 else rgSimSlot.checkedRadioButtonId) {
+                val simSlot = when (rgSimSlot.checkedRadioButtonId) {
                     R.id.rb_sim_slot_1 -> 0
                     R.id.rb_sim_slot_2 -> 1
                     else -> -1
@@ -719,9 +625,7 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
                 //缓存本次填写的内容
                 cacheSimSlot = if (simSlot == 1) 1 else 0
                 cacheFrom = etFrom.text.toString()
-                cacheTitle = etTitle.text.toString()
                 cacheContent = etContent.text.toString()
-                cacheCallType = callTypeTest
 
                 val testSim = "SIM" + (simSlot + 1)
                 val ruleSim: String = rule.simSlot
@@ -733,7 +637,7 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
                 val simInfo = when (simSlot) {
                     0 -> "SIM1_" + SettingUtils.extraSim1
                     1 -> "SIM2_" + SettingUtils.extraSim2
-                    else -> etTitle.text.toString()
+                    else -> ""
                 }
                 val subId = when (simSlot) {
                     0 -> SettingUtils.subidSim1
@@ -741,19 +645,7 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
                     else -> 0
                 }
 
-                val msg = StringBuilder()
-                if (ruleType == "call") {
-                    val phoneNumber = etFrom.text.toString()
-                    val contacts = PhoneUtils.getContactByNumber(phoneNumber)
-                    val contactName = if (contacts.isNotEmpty()) contacts[0].name else getString(R.string.unknown_number)
-                    msg.append(getString(R.string.contact)).append(contactName).append("\n")
-                    msg.append(getString(R.string.mandatory_type))
-                    msg.append(CALL_TYPE_MAP[callTypeTest.toString()] ?: getString(R.string.unknown_call))
-                } else {
-                    msg.append(etContent.text.toString())
-                }
-
-                val msgInfo = MsgInfo(ruleType, etFrom.text.toString(), msg.toString(), Date(), simInfo, simSlot, subId, callTypeTest)
+                val msgInfo = MsgInfo("sms", etFrom.text.toString(), etContent.text.toString(), Date(), simInfo, simSlot, subId)
                 if (!rule.checkMsg(msgInfo)) {
                     throw Exception(getString(R.string.unmatched_rule))
                 }

@@ -238,7 +238,6 @@
 -keep class * implements com.xuexiang.xrouter.facade.template.IProvider
 
 # xupdate
--keep class com.xuexiang.xupdate.entity.** { *; }
 
 # xvideo
 -keep class com.xuexiang.xvideo.jniinterface.** { *; }
@@ -253,7 +252,6 @@
 }
 
 # umeng统计
--keep class com.umeng.** {*;}
 -keepclassmembers class * {
    public <init> (org.json.JSONObject);
 }

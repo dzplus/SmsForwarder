@@ -28,6 +28,11 @@ assert receivers == {".receiver.BootCompletedReceiver", ".receiver.SmsReceiver"}
 assert services == {".service.ForegroundService"}
 for name in ("READ_CALL_LOG", "READ_CONTACTS", "ACCESS_FINE_LOCATION", "MANAGE_EXTERNAL_STORAGE"):
     assert not any(x.attrib[android + "name"].endswith("." + name) for x in manifest.getroot().findall("uses-permission"))
+assert "getPhoneArea(" not in read("utils/PhoneUtils.kt")
+assert 'R.string.tag_phone_area), "", encoderName' in read("entity/MsgInfo.kt")
+assert 'R.string.insert_tag_phone_area' not in read("App.kt")
+assert 'INSERT INTO "Frpc" VALUES' not in read("database/AppDatabase.kt").split(".addMigrations(")[0]
+assert 'Frpc::class' in read("database/AppDatabase.kt") and 'Task::class' in read("database/AppDatabase.kt")
 for xml in (main / "res").rglob("*.xml"):
     ET.parse(xml)
 print("SMS Core: UI/dispatch parity, channel IDs, entry points, permissions and XML passed")

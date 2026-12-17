@@ -2,13 +2,10 @@ package cn.ppps.forwarder.entity
 
 import android.annotation.SuppressLint
 import android.text.TextUtils
-import cn.ppps.forwarder.App
 import cn.ppps.forwarder.App.Companion.CALL_TYPE_MAP
 import cn.ppps.forwarder.R
 import cn.ppps.forwarder.utils.AppUtils
 import cn.ppps.forwarder.utils.Log
-import cn.ppps.forwarder.utils.PhoneUtils
-import cn.ppps.forwarder.utils.SettingUtils
 import cn.ppps.forwarder.utils.SettingUtils.Companion.enableSmsTemplate
 import cn.ppps.forwarder.utils.SettingUtils.Companion.extraDeviceMark
 import cn.ppps.forwarder.utils.SettingUtils.Companion.smsTemplate
@@ -110,7 +107,8 @@ data class MsgInfo(
                 },
                 encoderName
             )
-            .replacePhoneAreaTag(encoderName)
+            .replaceTag(getString(R.string.tag_phone_area), "", encoderName)
+            .replaceTag(getString(R.string.tag_contact_name), "", encoderName)
             .regexReplace(regexReplace)
             .trim()
     }
@@ -166,64 +164,6 @@ data class MsgInfo(
         }
 
         return result
-    }
-
-    //替换{{CONTACT_NAME}}标签
-    private fun String.replaceContactNameTag(encoderName: String = ""): String {
-        if (TextUtils.isEmpty(this)) return this
-        if (this.indexOf(getString(R.string.tag_contact_name)) == -1) return this
-
-        val contacts = PhoneUtils.getContactByNumber(from)
-        var contactName = if (contacts.isNotEmpty()) contacts[0].name else getString(R.string.unknown_number)
-        when (encoderName) {
-            "Gson" -> contactName = toJsonStr(contactName)
-            "URLEncoder" -> contactName = URLEncoder.encode(contactName, "UTF-8")
-        }
-        return this.replaceTag(getString(R.string.tag_contact_name), contactName)
-    }
-
-    //替换{{PHONE_AREA}}标签
-    private fun String.replacePhoneAreaTag(encoderName: String = ""): String {
-        if (TextUtils.isEmpty(this)) return this
-        if (this.indexOf(getString(R.string.tag_phone_area)) == -1) return this
-
-        var phoneArea = PhoneUtils.getPhoneArea(from)
-        when (encoderName) {
-            "Gson" -> phoneArea = toJsonStr(phoneArea)
-            "URLEncoder" -> phoneArea = URLEncoder.encode(phoneArea, "UTF-8")
-        }
-        return this.replaceTag(getString(R.string.tag_phone_area), phoneArea)
-    }
-
-    //替换{{APP_NAME}}标签
-    private fun String.replaceAppNameTag(packageName: String, encoderName: String = ""): String {
-        if (TextUtils.isEmpty(this)) return this
-        if (this.indexOf(getString(R.string.tag_app_name)) == -1) return this
-
-        var appName = ""
-        if (SettingUtils.enableLoadUserAppList && App.UserAppList.isNotEmpty()) {
-            for (appInfo in App.UserAppList) {
-                if (appInfo.packageName == packageName) {
-                    appName = appInfo.name
-                    break
-                }
-            }
-        }
-        if (TextUtils.isEmpty(appName) && SettingUtils.enableLoadSystemAppList && App.SystemAppList.isNotEmpty()) {
-            for (appInfo in App.SystemAppList) {
-                if (appInfo.packageName == packageName) {
-                    appName = appInfo.name
-                    break
-                }
-            }
-        }
-
-        when (encoderName) {
-            "Gson" -> appName = toJsonStr(appName)
-            "URLEncoder" -> appName = URLEncoder.encode(appName, "UTF-8")
-        }
-
-        return this.replaceTag(getString(R.string.tag_app_name), appName)
     }
 
     //直接插入json字符串需要转义

@@ -1,7 +1,6 @@
 package cn.ppps.forwarder.fragment
 
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
 import cn.ppps.forwarder.BuildConfig
 import cn.ppps.forwarder.R
@@ -49,11 +48,6 @@ class AboutFragment : BaseFragment<FragmentAboutBinding?>(), SuperTextView.OnSup
         val currentYear = dateFormat.format(Date())
         binding!!.copyright.text = java.lang.String.format(resources.getString(R.string.about_copyright), currentYear)
 
-        binding!!.menuJoinPreviewProgram.visibility = View.GONE
-        binding!!.scbAutoCheckUpdate.visibility = View.GONE
-        binding!!.btnUpdate.visibility = View.GONE
-        binding!!.menuFrpc.visibility = View.GONE
-        binding!!.menuWechatMiniprogram.visibility = View.GONE
     }
 
     override fun initListeners() {
@@ -70,9 +64,7 @@ class AboutFragment : BaseFragment<FragmentAboutBinding?>(), SuperTextView.OnSup
             AgentWebActivity.goWeb(context, getString(R.string.url_project_gitee))
         }
 
-        binding!!.menuJoinPreviewProgram.setOnSuperTextViewClickListener(this)
         binding!!.menuVersion.setOnSuperTextViewClickListener(this)
-        binding!!.menuWechatMiniprogram.setOnSuperTextViewClickListener(this)
         binding!!.menuDonation.setOnSuperTextViewClickListener(this)
         binding!!.menuUserProtocol.setOnSuperTextViewClickListener(this)
         binding!!.menuPrivacyProtocol.setOnSuperTextViewClickListener(this)
@@ -81,10 +73,6 @@ class AboutFragment : BaseFragment<FragmentAboutBinding?>(), SuperTextView.OnSup
     @SingleClick
     override fun onClick(v: SuperTextView) {
         when (v.id) {
-            R.id.menu_join_preview_program -> {
-                XToastUtils.info(getString(R.string.join_preview_program_tips))
-            }
-
             R.id.menu_version -> {
                 XToastUtils.info(
                     String.format(

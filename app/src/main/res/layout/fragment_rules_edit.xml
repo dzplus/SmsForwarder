@@ -199,30 +199,14 @@
                         style="@style/rg_rb_style_wrap"
                         android:text="@string/phone_number" />
 
-                    <RadioButton
-                        android:id="@+id/rb_call_type"
-                        style="@style/rg_rb_style_wrap"
-                        android:text="@string/call_type" />
 
                     <RadioButton
                         android:id="@+id/rb_content"
                         style="@style/rg_rb_style_wrap"
                         android:text="@string/sms_content" />
 
-                    <RadioButton
-                        android:id="@+id/rb_package_name"
-                        style="@style/rg_rb_style_wrap"
-                        android:text="@string/package_name" />
 
-                    <RadioButton
-                        android:id="@+id/rb_uid"
-                        style="@style/rg_rb_style_wrap"
-                        android:text="@string/uid" />
 
-                    <RadioButton
-                        android:id="@+id/rb_inform_content"
-                        style="@style/rg_rb_style_wrap"
-                        android:text="@string/inform_content" />
 
                     <RadioButton
                         android:id="@+id/rb_multi_match"
@@ -316,11 +300,6 @@
                     android:inputType="textMultiLine"
                     app:met_clearButton="true" />
 
-                <com.xuexiang.xui.widget.spinner.materialspinner.MaterialSpinner
-                    android:id="@+id/sp_call_type"
-                    style="@style/Material.SpinnerStyle"
-                    android:layout_marginTop="@dimen/config_margin_4dp"
-                    android:visibility="gone" />
 
                 <LinearLayout
                     android:id="@+id/layout_app_list"

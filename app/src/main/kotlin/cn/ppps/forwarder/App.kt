@@ -76,11 +76,6 @@ class App : Application(), CactusCallback, Configuration.Provider by Core {
         //自定义模板可用变量标签
         var COMMON_TAG_MAP: MutableMap<String, String> = mutableMapOf()
         var SMS_TAG_MAP: MutableMap<String, String> = mutableMapOf()
-        var CALL_TAG_MAP: MutableMap<String, String> = mutableMapOf()
-        var APP_TAG_MAP: MutableMap<String, String> = mutableMapOf()
-        var LOCATION_TAG_MAP: MutableMap<String, String> = mutableMapOf()
-        var BATTERY_TAG_MAP: MutableMap<String, String> = mutableMapOf()
-        var NETWORK_TAG_MAP: MutableMap<String, String> = mutableMapOf()
 
         //通话类型：1.来电挂机 2.去电挂机 3.未接来电 4.来电提醒 5.来电接通 6.去电拨出
         var CALL_TYPE_MAP: MutableMap<String, String> = mutableMapOf()
@@ -88,8 +83,6 @@ class App : Application(), CactusCallback, Configuration.Provider by Core {
         var CHECK_MAP: MutableMap<String, String> = mutableMapOf()
         var SIM_SLOT_MAP: MutableMap<String, String> = mutableMapOf()
         var FORWARD_STATUS_MAP: MutableMap<Int, String> = mutableMapOf()
-        var BARK_LEVEL_MAP: MutableMap<String, String> = mutableMapOf()
-        var BARK_ENCRYPTION_ALGORITHM_MAP: MutableMap<String, String> = mutableMapOf()
 
         //已插入SIM卡信息
         var SimInfoList: MutableMap<Int, SimInfo> = mutableMapOf()
@@ -312,7 +305,6 @@ class App : Application(), CactusCallback, Configuration.Provider by Core {
                 getString(R.string.tag_sms) to getString(R.string.insert_tag_sms),
                 getString(R.string.tag_card_slot) to getString(R.string.insert_tag_card_slot),
                 getString(R.string.tag_card_subid) to getString(R.string.insert_tag_card_subid),
-                getString(R.string.tag_phone_area) to getString(R.string.insert_tag_phone_area),
                 getString(R.string.tag_rule_title) to getString(R.string.insert_tag_rule_title),
             )
         )
@@ -373,30 +365,5 @@ class App : Application(), CactusCallback, Configuration.Provider by Core {
                 2 to getString(R.string.success),
             )
         )
-
-        BARK_LEVEL_MAP.clear()
-        BARK_LEVEL_MAP.putAll(
-            mapOf(
-                "critical" to getString(R.string.bark_level_critical),
-                "active" to getString(R.string.bark_level_active),
-                "timeSensitive" to getString(R.string.bark_level_timeSensitive),
-                "passive" to getString(R.string.bark_level_passive)
-            )
-        )
-
-        BARK_ENCRYPTION_ALGORITHM_MAP.clear()
-        BARK_ENCRYPTION_ALGORITHM_MAP.putAll(
-            mapOf(
-                "none" to getString(R.string.bark_encryption_algorithm_none),
-                "AES128/CBC/PKCS7Padding" to "AES128/CBC/PKCS7Padding",
-                "AES128/ECB/PKCS7Padding" to "AES128/ECB/PKCS7Padding",
-                "AES192/CBC/PKCS7Padding" to "AES192/CBC/PKCS7Padding",
-                "AES192/ECB/PKCS7Padding" to "AES192/ECB/PKCS7Padding",
-                "AES256/CBC/PKCS7Padding" to "AES256/CBC/PKCS7Padding",
-                "AES256/ECB/PKCS7Padding" to "AES256/ECB/PKCS7Padding",
-                "AES256/GCM/NoPadding" to "AES256/GCM/NoPadding",
-            )
-        )
     }
-
 }

@@ -1,0 +1,7 @@
+<resources>
+    <item name="rb_call_type" type="id" />
+    <item name="rb_inform_content" type="id" />
+    <item name="rb_package_name" type="id" />
+    <item name="rb_uid" type="id" />
+    <item name="sp_call_type" type="id" />
+</resources>
