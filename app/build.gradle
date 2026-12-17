@@ -8,7 +8,6 @@ plugins {
     id 'kotlin-kapt'
     id 'kotlin-parcelize'
     id 'img-optimizer'
-    id 'com.yanzhenjie.andserver'
     //AspectJX: https://github.com/wurensen/gradle_plugin_android_aspectjx
     //id "io.github.wurensen.android-aspectjx" version "3.3.2"
 }
@@ -69,6 +68,7 @@ android {
 
     defaultConfig {
         applicationId "cn.ppps.forwarder"
+        manifestPlaceholders = [appLabel: "@string/app_name"]
         minSdkVersion build_versions.min_sdk
         targetSdkVersion build_versions.target_sdk
         versionCode build_versions.version_code
@@ -98,12 +98,6 @@ android {
             storeFile keyProps['storeFile'] ? file(keyProps['storeFile']) : null
             storePassword keyProps['storePassword']
         }
-        debug {
-            keyAlias keyProps['keyAlias']
-            keyPassword keyProps['keyPassword']
-            storeFile keyProps['storeFile'] ? file(keyProps['storeFile']) : null
-            storePassword keyProps['storePassword']
-        }
     }
 
     buildTypes {
@@ -119,27 +113,17 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             if (isNeedPackage.toBoolean()) {
                 signingConfig signingConfigs.release
-                if (file('local.properties').exists()) {
-                    Properties properties = new Properties()
-                    properties.load(project.rootProject.file('local.properties').newDataInputStream())
-                    def appID = properties.getProperty("APP_ID_UMENG")
-                    if (appID != null) {
-                        buildConfigField "String", "APP_ID_UMENG", appID
-                    } else {
-                        buildConfigField "String", "APP_ID_UMENG", '"60254fc7425ec25f10f4293e"'
-                    }
-                } else {
-                    buildConfigField "String", "APP_ID_UMENG", '"60254fc7425ec25f10f4293e"'
-                }
             } else {
                 signingConfig signingConfigs.debug
-                buildConfigField "String", "APP_ID_UMENG", '"60254fc7425ec25f10f4293e"'
             }
 
             // 屏蔽 R8 stack map warning
             buildConfigField "boolean", "DISABLE_R8_WARNINGS", "true"
         }
         debug {
+            // Install beside the upstream/full app with independent data.
+            applicationIdSuffix ".smscore"
+            manifestPlaceholders.appLabel = "SmsForwarder Core (Test)"
             // 调试模式开关
             debuggable true
             jniDebuggable true
@@ -150,21 +134,8 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             if (isNeedPackage.toBoolean()) {
                 signingConfig signingConfigs.release
-                if (file('local.properties').exists()) {
-                    Properties properties = new Properties()
-                    properties.load(project.rootProject.file('local.properties').newDataInputStream())
-                    def appID = properties.getProperty("APP_ID_UMENG")
-                    if (appID != null) {
-                        buildConfigField "String", "APP_ID_UMENG", appID
-                    } else {
-                        buildConfigField "String", "APP_ID_UMENG", '"60254fc7425ec25f10f4293e"'
-                    }
-                } else {
-                    buildConfigField "String", "APP_ID_UMENG", '"60254fc7425ec25f10f4293e"'
-                }
             } else {
                 signingConfig signingConfigs.debug
-                buildConfigField "String", "APP_ID_UMENG", '"60254fc7425ec25f10f4293e"'
             }
 
             // 屏蔽 R8 stack map warning
@@ -183,13 +154,6 @@ android {
     }
     def abiCodes = ['universal': 1, 'armeabi-v7a': 2, 'arm64-v8a': 3, 'x86': 4, 'x86_64': 5]
     packagingOptions {
-        //去除FrpcLib的so，用时下载并动态加载
-        if (excludeFrpclib.toBoolean()) {
-            exclude 'lib/armeabi-v7a/libgojni.so'
-            exclude 'lib/arm64-v8a/libgojni.so'
-            exclude 'lib/x86/libgojni.so'
-            exclude 'lib/x86_64/libgojni.so'
-        }
         jniLibs {
             excludes += ["kotlin/**"]
         }
@@ -275,9 +239,6 @@ tasks.withType(Test).configureEach {
 }
 
 dependencies {
-    implementation fileTree(dir: 'libs', include: ['*.jar'])
-    //frpc
-    implementation files('libs/frpclib.aar')
 
     //MQTT协议
     implementation("org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5")
@@ -310,10 +271,6 @@ dependencies {
     implementation 'com.github.xuexiangjys.AgentWeb:agentweb-download:1.0.1'//选填
     //屏幕适配AutoSize：https://github.com/JessYanCoding/AndroidAutoSize
     implementation 'me.jessyan:autosize:1.2.1'
-    //友盟统计
-    implementation 'com.umeng.umsdk:common:9.8.9'
-    implementation 'com.umeng.umsdk:asms:1.8.7.2'
-    implementation 'com.umeng.umsdk:uyumao:1.1.4'
 
     //预加载占位控件
     implementation 'me.samlss:broccoli:1.0.0'
@@ -398,17 +355,8 @@ dependencies {
     //https://github.com/gyf-dev/Cactus
     implementation 'com.gyf.cactus:cactus:1.1.3-beta13'
 
-    //HTTP服务器：https://github.com/yanzhenjie/AndServer
-    implementation 'cn.ppps.andserver:api:2.1.12'
-    kapt 'cn.ppps.andserver:processor:2.1.12'
 
-    //Location 是一个通过 Android 自带的 LocationManager 来实现的定位功能：https://github.com/jenly1314/Location
-    implementation 'com.github.pppscn:location:1.0.0'
 
-    //Partial implementation of Quartz Cron Java for Android: https://github.com/gatewayapps/crondroid
-    implementation 'gatewayapps.crondroid:crondroid:1.0.0'
-    //Java Parser For Cron Expressions: https://github.com/grahamar/cron-parser
-    implementation 'net.redhogs.cronparser:cron-parser-core:3.5'
 
     //侧边栏菜单：https://github.com/yarolegovich/SlidingRootNav
     implementation 'com.yarolegovich:sliding-root-nav:1.1.1'

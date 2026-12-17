@@ -1257,4 +1257,7 @@
     <string name="start_discovery">Discovery</string>
     <string name="invalid_bluetooth_mac_address">Bluetooth Mac Address is invalid, eg. AA:BB:CC:DD:EE:FF</string>
     <string name="auto_start_redmi"><![CDATA[RedMi: Authorization Management -> Self-Start Management -> Allow Apps to Self-Start]]></string>
+    <string name="import_sms_backup_confirm">Replace existing SMS rules and channels and clear forwarding history?</string>
+    <string name="sms_backup_title">SMS configuration backup</string>
+    <string name="sms_backup_description">The backup contains SMS rules and channels, which may include credentials. It does not contain forwarding history. Keep the file private.</string>
 </resources>

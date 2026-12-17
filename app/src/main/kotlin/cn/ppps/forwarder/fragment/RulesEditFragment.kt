@@ -10,19 +10,13 @@ import android.widget.EditText
 import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.Observer
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import cn.ppps.forwarder.App
 import cn.ppps.forwarder.App.Companion.CALL_TYPE_MAP
 import cn.ppps.forwarder.R
 import cn.ppps.forwarder.adapter.SenderRecyclerAdapter
 import cn.ppps.forwarder.adapter.base.ItemMoveCallback
-import cn.ppps.forwarder.adapter.spinner.AppListAdapterItem
-import cn.ppps.forwarder.adapter.spinner.AppListSpinnerAdapter
 import cn.ppps.forwarder.adapter.spinner.SenderSpinnerAdapter
 import cn.ppps.forwarder.adapter.spinner.SenderSpinnerItem
 import cn.ppps.forwarder.core.BaseFragment
@@ -44,7 +38,6 @@ import cn.ppps.forwarder.utils.CHECK_SIM_SLOT_ALL
 import cn.ppps.forwarder.utils.CHECK_START_WITH
 import cn.ppps.forwarder.utils.CommonUtils
 import cn.ppps.forwarder.utils.DataProvider
-import cn.ppps.forwarder.utils.EVENT_LOAD_APP_LIST
 import cn.ppps.forwarder.utils.EVENT_TOAST_ERROR
 import cn.ppps.forwarder.utils.FILED_CALL_TYPE
 import cn.ppps.forwarder.utils.FILED_INFORM_CONTENT
@@ -73,7 +66,6 @@ import cn.ppps.forwarder.utils.SendUtils
 import cn.ppps.forwarder.utils.SettingUtils
 import cn.ppps.forwarder.utils.SharedPreference
 import cn.ppps.forwarder.utils.XToastUtils
-import cn.ppps.forwarder.workers.LoadAppListWorker
 import com.jeremyliao.liveeventbus.LiveEventBus
 import com.xuexiang.xaop.annotation.SingleClick
 import com.xuexiang.xpage.annotation.Page
@@ -86,7 +78,6 @@ import com.xuexiang.xui.widget.dialog.materialdialog.MaterialDialog
 import com.xuexiang.xui.widget.picker.widget.builder.OptionsPickerBuilder
 import com.xuexiang.xui.widget.picker.widget.listener.OnOptionsSelectListener
 import com.xuexiang.xui.widget.spinner.materialspinner.MaterialSpinner
-import com.xuexiang.xutil.XUtil
 import com.xuexiang.xutil.resource.ResUtils.getColors
 import com.xuexiang.xutil.resource.ResUtils.getDrawable
 import io.reactivex.SingleObserver
@@ -123,14 +114,6 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
     private lateinit var senderRecyclerView: RecyclerView
     private lateinit var senderRecyclerAdapter: SenderRecyclerAdapter
 
-    //已安装App信息列表
-    private val appListSpinnerList = ArrayList<AppListAdapterItem>()
-    private lateinit var appListSpinnerAdapter: AppListSpinnerAdapter<*>
-    private val appListObserver = Observer { it: String ->
-        Log.d(TAG, "EVENT_LOAD_APP_LIST: $it")
-        initAppSpinner()
-    }
-
     @JvmField
     @AutoWired(name = KEY_RULE_ID)
     var ruleId: Long = 0
@@ -164,57 +147,16 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
      * 初始化控件
      */
     override fun initViews() {
-        when (ruleType) {
-            "app" -> {
-                titleBar?.setTitle(R.string.app_rule)
-                binding!!.layoutSimSlot.visibility = View.GONE
-                binding!!.rbPhone.visibility = View.GONE
-                binding!!.rbCallType.visibility = View.GONE
-                binding!!.rbContent.visibility = View.GONE
-                binding!!.tvMuRuleTips.setText(R.string.mu_rule_app_tips)
-                //初始化APP下拉列表
-                initAppSpinner()
-                //监听已安装App信息列表加载完成事件
-                LiveEventBus.get(EVENT_LOAD_APP_LIST, String::class.java).observeStickyForever(appListObserver)
-            }
-
-            "call" -> {
-                titleBar?.setTitle(R.string.call_rule)
-                binding!!.rbContent.visibility = View.GONE
-                binding!!.rbPackageName.visibility = View.GONE
-                binding!!.rbUid.visibility = View.GONE
-                binding!!.rbInformContent.visibility = View.GONE
-                //binding!!.rbMultiMatch.visibility = View.GONE
-                binding!!.tvMuRuleTips.setText(R.string.mu_rule_call_tips)
-
-                //通话类型：1.来电挂机 2.去电挂机 3.未接来电 4.来电提醒 5.来电接通 6.去电拨出
-                binding!!.spCallType.setItems(CALL_TYPE_MAP.values.toList())
-                binding!!.spCallType.setOnItemSelectedListener { _: MaterialSpinner?, _: Int, _: Long, item: Any ->
-                    CALL_TYPE_MAP.forEach {
-                        if (it.value == item) callType = it.key.toInt()
-                    }
-                }
-                binding!!.spCallType.setOnNothingSelectedListener {
-                    callType = 1
-                    callTypeIndex = 0
-                    binding!!.spCallType.selectedIndex = callTypeIndex
-                }
-                binding!!.spCallType.selectedIndex = callTypeIndex
-            }
-
-            else -> {
-                titleBar?.setTitle(R.string.sms_rule)
-                binding!!.rbCallType.visibility = View.GONE
-                binding!!.rbPackageName.visibility = View.GONE
-                binding!!.rbUid.visibility = View.GONE
-                binding!!.rbInformContent.visibility = View.GONE
-            }
+        run {
+            titleBar?.setTitle(R.string.sms_rule)
+            binding!!.rbCallType.visibility = View.GONE
+            binding!!.rbPackageName.visibility = View.GONE
+            binding!!.rbUid.visibility = View.GONE
+            binding!!.rbInformContent.visibility = View.GONE
         }
 
-        //创建标签按钮
-        CommonUtils.createTagButtons(requireContext(), binding!!.glSmsTemplate, binding!!.etSmsTemplate, ruleType)
-
-        if (ruleId <= 0) { //新增
+        CommonUtils.createTagButtons(requireContext(), binding!!.glSmsTemplate, binding!!.etSmsTemplate)
+        if (ruleId <= 0) {
             titleBar?.setSubTitle(getString(R.string.add_rule))
             binding!!.btnDel.setText(R.string.discard)
             initSenderSpinner()
@@ -236,9 +178,6 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
         binding!!.sbRegexReplace.setOnCheckedChangeListener(this)
 
         binding!!.rgFiled.setOnCheckedChangeListener { _: RadioGroup?, checkedId: Int ->
-            if (ruleType == "app" && appListSpinnerList.isNotEmpty()) {
-                binding!!.layoutAppList.visibility = if (checkedId == R.id.rb_inform_content) View.GONE else View.VISIBLE
-            }
             when (checkedId) {
                 R.id.rb_transpond_all -> {
                     binding!!.rgCheck.check(R.id.rb_is)
@@ -486,52 +425,6 @@ class RulesEditFragment : BaseFragment<FragmentRulesEditBinding?>(), View.OnClic
         })
     }
 
-    //初始化APP下拉列表
-    private fun initAppSpinner() {
-        if (ruleType != "app") return
-
-        //未开启异步获取已安装App信息开关时，规则编辑不显示已安装APP下拉框
-        if (!SettingUtils.enableLoadUserAppList && !SettingUtils.enableLoadSystemAppList) return
-
-        if (App.UserAppList.isEmpty() && App.SystemAppList.isEmpty()) {
-            XToastUtils.info(getString(R.string.loading_app_list))
-            val request = OneTimeWorkRequestBuilder<LoadAppListWorker>().build()
-            WorkManager.getInstance(XUtil.getContext()).enqueue(request)
-            return
-        }
-
-        appListSpinnerList.clear()
-        if (SettingUtils.enableLoadUserAppList) {
-            for (appInfo in App.UserAppList) {
-                if (TextUtils.isEmpty(appInfo.packageName)) continue
-                appListSpinnerList.add(AppListAdapterItem(appInfo.name, appInfo.icon, appInfo.packageName))
-            }
-        }
-        if (SettingUtils.enableLoadSystemAppList) {
-            for (appInfo in App.SystemAppList) {
-                if (TextUtils.isEmpty(appInfo.packageName)) continue
-                appListSpinnerList.add(AppListAdapterItem(appInfo.name, appInfo.icon, appInfo.packageName))
-            }
-        }
-
-        //列表为空也不显示下拉框
-        if (appListSpinnerList.isEmpty()) return
-
-        appListSpinnerAdapter = AppListSpinnerAdapter(appListSpinnerList).setIsFilterKey(true).setFilterColor("#EF5362").setBackgroundSelector(R.drawable.selector_custom_spinner_bg)
-        binding!!.spApp.setAdapter(appListSpinnerAdapter)
-        binding!!.spApp.setOnItemClickListener { _: AdapterView<*>, _: View, position: Int, _: Long ->
-            try {
-                val appInfo = appListSpinnerAdapter.getItemSource(position) as AppListAdapterItem
-                CommonUtils.insertOrReplaceText2Cursor(binding!!.etValue, appInfo.packageName.toString())
-            } catch (e: Exception) {
-                XToastUtils.error(e.message.toString())
-            }
-        }
-        binding!!.layoutAppList.visibility = View.VISIBLE
-
-    }
-
-    //初始化表单
     private fun initForm() {
         Core.rule.get(ruleId).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(object : SingleObserver<Rule> {
             override fun onSubscribe(d: Disposable) {}

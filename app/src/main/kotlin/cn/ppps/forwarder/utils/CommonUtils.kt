@@ -1,10 +1,8 @@
 package cn.ppps.forwarder.utils
 
 import android.app.Dialog
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Build
 import android.text.SpannableString
@@ -19,15 +17,9 @@ import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.TextView
 import androidx.annotation.ColorInt
-import androidx.core.app.NotificationManagerCompat
 import androidx.fragment.app.Fragment
 import cn.ppps.forwarder.App
-import cn.ppps.forwarder.App.Companion.APP_TAG_MAP
-import cn.ppps.forwarder.App.Companion.BATTERY_TAG_MAP
-import cn.ppps.forwarder.App.Companion.CALL_TAG_MAP
 import cn.ppps.forwarder.App.Companion.COMMON_TAG_MAP
-import cn.ppps.forwarder.App.Companion.LOCATION_TAG_MAP
-import cn.ppps.forwarder.App.Companion.NETWORK_TAG_MAP
 import cn.ppps.forwarder.App.Companion.SMS_TAG_MAP
 import cn.ppps.forwarder.R
 import cn.ppps.forwarder.core.webview.AgentWebActivity
@@ -35,7 +27,6 @@ import cn.ppps.forwarder.core.webview.AgentWebFragment
 import cn.ppps.forwarder.entity.ImageInfo
 import cn.ppps.forwarder.fragment.MarkdownFragment
 import cn.ppps.forwarder.fragment.ServiceProtocolFragment
-import cn.ppps.forwarder.service.NotificationService
 import com.xuexiang.xpage.base.XPageFragment
 import com.xuexiang.xpage.core.PageOption
 import com.xuexiang.xui.utils.ColorUtils
@@ -63,7 +54,6 @@ class CommonUtils private constructor() {
         /**
          * 这里填写你的应用隐私政策网页地址
          */
-        private const val PRIVACY_URL = "https://gitee.com/pp/SmsForwarder/raw/main/PRIVACY"
 
         /**
          * 显示隐私政策的提示
@@ -114,22 +104,22 @@ class CommonUtils private constructor() {
          * @return 隐私政策说明
          */
         private fun getPrivacyContent(context: Context): SpannableStringBuilder {
-            return SpannableStringBuilder().append("    ").append(getString(R.string.privacy_content_1)).append(" ").append(getString(R.string.app_name)).append("!\n").append("    ").append(getString(R.string.privacy_content_2)).append("    ").append(getString(R.string.privacy_content_3)).append(getPrivacyLink(context, PRIVACY_URL)).append(getString(R.string.privacy_content_4)).append("    ").append(getString(R.string.privacy_content_5)).append(getPrivacyLink(context, PRIVACY_URL)).append(getString(R.string.privacy_content_6)).append("    ").append(getString(R.string.privacy_content_7))
+            return SpannableStringBuilder().append("    ").append(getString(R.string.privacy_content_1)).append(" ").append(getString(R.string.app_name)).append("!\n").append("    ").append(getString(R.string.privacy_content_2)).append("    ").append(getString(R.string.privacy_content_3)).append(getPrivacyLink(context)).append(getString(R.string.privacy_content_4)).append("    ").append(getString(R.string.privacy_content_5)).append(getPrivacyLink(context)).append(getString(R.string.privacy_content_6)).append("    ").append(getString(R.string.privacy_content_7))
         }
 
         /**
          * @param context 隐私政策的链接
          * @return
          */
-        @Suppress("SameParameterValue")
-        private fun getPrivacyLink(context: Context, privacyUrl: String): SpannableString {
+        private fun getPrivacyLink(context: Context): SpannableString {
             val privacyName = String.format(
                 getString(R.string.lab_privacy_name), getString(R.string.app_name)
             )
             val spannableString = SpannableString(privacyName)
             spannableString.setSpan(object : ClickableSpan() {
                 override fun onClick(widget: View) {
-                    goWeb(context, privacyUrl)
+                    val privacy = context.assets.open("protocol/privacy_protocol.txt").bufferedReader().use { it.readText() }
+                    MaterialDialog.Builder(context).title(privacyName).content(privacy).positiveText(R.string.confirm).show()
                 }
             }, 0, privacyName.length, Spanned.SPAN_MARK_MARK)
             return spannableString
@@ -289,23 +279,6 @@ class CommonUtils private constructor() {
             return emailRegex.matches(email)
         }
 
-        //是否启用通知监听服务
-        fun isNotificationListenerServiceEnabled(context: Context): Boolean {
-            val packageNames = NotificationManagerCompat.getEnabledListenerPackages(context)
-            return packageNames.contains(context.packageName)
-        }
-
-        //开关通知监听服务
-        fun toggleNotificationListenerService(context: Context) {
-            val pm = context.packageManager
-            pm.setComponentEnabledSetting(
-                ComponentName(context.applicationContext, NotificationService::class.java), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP
-            )
-            pm.setComponentEnabledSetting(
-                ComponentName(context.applicationContext, NotificationService::class.java), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP
-            )
-        }
-
         //获取本机IP地址
         fun getIPAddresses(): List<String> {
             val ipAddresses = mutableListOf<String>()
@@ -353,29 +326,14 @@ class CommonUtils private constructor() {
         }
 
         // 动态创建标签按钮并设置点击事件(将标签插入指定输入框)
-        fun createTagButtons(context: Context, gridLayout: GridLayout, editText: EditText, scene: String = "basic", excludeButtons: Array<String> = emptyArray()) {
+        fun createTagButtons(context: Context, gridLayout: GridLayout, editText: EditText, excludeButtons: Array<String> = emptyArray()) {
             // 将排除的按钮转换成一个集合，方便查找
             val excludeSet = excludeButtons.toSet()
 
             // 清空GridLayout中的所有视图
             gridLayout.removeAllViews()
 
-            // 根据场景动态拼接所有按钮数据
-            val allButtons = when (scene) {
-                "sms" -> SMS_TAG_MAP
-                "call" -> CALL_TAG_MAP
-                "app" -> APP_TAG_MAP
-                else -> CALL_TAG_MAP + SMS_TAG_MAP + APP_TAG_MAP
-            }.toMutableMap()
-
-            if (SettingUtils.enableLocation) {
-                allButtons += LOCATION_TAG_MAP
-            }
-            if (scene == "all") {
-                allButtons += BATTERY_TAG_MAP
-                allButtons += NETWORK_TAG_MAP
-            }
-            allButtons += COMMON_TAG_MAP
+            val allButtons = SMS_TAG_MAP + COMMON_TAG_MAP
 
             val btnBackground = getDrawable(R.drawable.rounded_button)
             val btnTextColor = getColor(android.R.color.white)

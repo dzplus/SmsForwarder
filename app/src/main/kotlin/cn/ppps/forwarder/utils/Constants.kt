@@ -151,6 +151,11 @@ const val TYPE_FEISHU_APP = 13
 const val TYPE_URL_SCHEME = 14
 const val TYPE_SOCKET = 15
 
+fun isSmsChannel(type: Int): Boolean = when (type) {
+    TYPE_EMAIL, TYPE_WEBHOOK, TYPE_WEWORK_ROBOT, TYPE_WEWORK_AGENT, TYPE_SMS, TYPE_SOCKET -> true
+    else -> false
+}
+
 //前台服务
 const val FRONT_NOTIFY_ID = 0x1010
 const val FRONT_CHANNEL_ID = "cn.ppps.forwarder"

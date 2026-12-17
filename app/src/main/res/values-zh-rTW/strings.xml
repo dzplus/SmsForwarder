@@ -1259,4 +1259,7 @@
     <string name="start_discovery">搜索裝置</string>
     <string name="invalid_bluetooth_mac_address">藍牙裝置MAC地址無效，例如：AA:BB:CC:DD:EE:FF</string>
     <string name="auto_start_redmi"><![CDATA[紅米手機：授權管理 -> 自啟動管理 -> 允許應用自啟動]]></string>
+    <string name="import_sms_backup_confirm">匯入會取代現有簡訊規則和傳送通道，並清除轉發記錄。要繼續嗎？</string>
+    <string name="sms_backup_title">簡訊設定備份</string>
+    <string name="sms_backup_description">備份包含簡訊規則和傳送通道（可能含憑據），不包含轉發記錄。請妥善保管檔案。</string>
 </resources>

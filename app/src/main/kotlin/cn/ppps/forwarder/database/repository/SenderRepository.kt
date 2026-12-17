@@ -4,6 +4,7 @@ import androidx.annotation.WorkerThread
 import androidx.sqlite.db.SimpleSQLiteQuery
 import cn.ppps.forwarder.database.dao.SenderDao
 import cn.ppps.forwarder.database.entity.Sender
+import cn.ppps.forwarder.utils.isSmsChannel
 import io.reactivex.Single
 import kotlinx.coroutines.flow.Flow
 
@@ -30,10 +31,9 @@ class SenderRepository(private val senderDao: SenderDao) {
 
     fun getOne(id: Long) = senderDao.getOne(id)
 
-    fun getByIds(ids: List<Long>, instr: String): List<Sender> {
-        val senders = senderDao.getByIds(ids)
-        // 将结果按照 instr() 的顺序进行排序
-        return senders.sortedBy { instr.indexOf(it.id.toString()) }
+    fun getByIds(ids: List<Long>): List<Sender> {
+        val senders = senderDao.getByIds(ids).associateBy { it.id }
+        return ids.mapNotNull(senders::get)
     }
 
     fun getAllNonCache(): List<Sender> {
@@ -41,7 +41,7 @@ class SenderRepository(private val senderDao: SenderDao) {
         return senderDao.getAllRaw(query)
     }
 
-    fun getAll(): Single<List<Sender>> = senderDao.getAll()
+    fun getAll(): Single<List<Sender>> = senderDao.getAll().map { senders -> senders.filter { isSmsChannel(it.type) } }
 
     val count: Flow<Long> = senderDao.getOnCount()
 

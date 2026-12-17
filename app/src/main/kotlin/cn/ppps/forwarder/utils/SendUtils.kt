@@ -10,35 +10,15 @@ import cn.ppps.forwarder.database.entity.MsgAndLogs
 import cn.ppps.forwarder.database.entity.Rule
 import cn.ppps.forwarder.entity.MsgInfo
 import cn.ppps.forwarder.entity.result.SendResponse
-import cn.ppps.forwarder.entity.setting.BarkSetting
-import cn.ppps.forwarder.entity.setting.DingtalkGroupRobotSetting
-import cn.ppps.forwarder.entity.setting.DingtalkInnerRobotSetting
 import cn.ppps.forwarder.entity.setting.EmailSetting
-import cn.ppps.forwarder.entity.setting.FeishuAppSetting
-import cn.ppps.forwarder.entity.setting.FeishuSetting
-import cn.ppps.forwarder.entity.setting.GotifySetting
-import cn.ppps.forwarder.entity.setting.PushplusSetting
-import cn.ppps.forwarder.entity.setting.ServerchanSetting
 import cn.ppps.forwarder.entity.setting.SmsSetting
 import cn.ppps.forwarder.entity.setting.SocketSetting
-import cn.ppps.forwarder.entity.setting.TelegramSetting
-import cn.ppps.forwarder.entity.setting.UrlSchemeSetting
 import cn.ppps.forwarder.entity.setting.WebhookSetting
 import cn.ppps.forwarder.entity.setting.WeworkAgentSetting
 import cn.ppps.forwarder.entity.setting.WeworkRobotSetting
-import cn.ppps.forwarder.utils.sender.BarkUtils
-import cn.ppps.forwarder.utils.sender.DingtalkGroupRobotUtils
-import cn.ppps.forwarder.utils.sender.DingtalkInnerRobotUtils
 import cn.ppps.forwarder.utils.sender.EmailUtils
-import cn.ppps.forwarder.utils.sender.FeishuAppUtils
-import cn.ppps.forwarder.utils.sender.FeishuUtils
-import cn.ppps.forwarder.utils.sender.GotifyUtils
-import cn.ppps.forwarder.utils.sender.PushplusUtils
-import cn.ppps.forwarder.utils.sender.ServerchanUtils
 import cn.ppps.forwarder.utils.sender.SmsUtils
 import cn.ppps.forwarder.utils.sender.SocketUtils
-import cn.ppps.forwarder.utils.sender.TelegramUtils
-import cn.ppps.forwarder.utils.sender.UrlSchemeUtils
 import cn.ppps.forwarder.utils.sender.WebhookUtils
 import cn.ppps.forwarder.utils.sender.WeworkAgentUtils
 import cn.ppps.forwarder.utils.sender.WeworkRobotUtils
@@ -56,6 +36,7 @@ object SendUtils {
 
     //重新匹配规则并发送消息
     fun rematchSendMsg(item: MsgAndLogs) {
+        if (item.msg.type != "sms") return
         val msgInfo = MsgInfo(item.msg.type, item.msg.from, item.msg.content, item.msg.time, item.msg.simInfo, item.msg.simSlot, item.msg.subId)
         Log.d(TAG, "msgInfo = $msgInfo")
 
@@ -70,10 +51,11 @@ object SendUtils {
     //重试发送消息
     fun retrySendMsg(logId: Long) {
         val item = Core.logs.getOne(logId)
+        if (item.msg.type != "sms") return
         val msgInfo = MsgInfo(item.msg.type, item.msg.from, item.msg.content, item.msg.time, item.msg.simInfo, item.msg.simSlot, item.msg.subId)
         Log.d(TAG, "msgInfo = $msgInfo")
 
-        var senderIndex = 0
+        var senderIndex = -1
         for (sender in item.rule.senderList) {
             if (item.logs.senderId == sender.id) {
                 Log.d(TAG, "sender = $sender")
@@ -82,6 +64,7 @@ object SendUtils {
             }
         }
 
+        if (senderIndex < 0) return
         val rule = item.rule
         rule.senderLogic = SENDER_LOGIC_RETRY
         sendMsgSender(msgInfo, rule, senderIndex, logId, item.msg.id)
@@ -90,6 +73,7 @@ object SendUtils {
     //匹配发送通道发送消息
     @SuppressLint("SimpleDateFormat")
     fun sendMsgSender(msgInfo: MsgInfo, rule: Rule, senderIndex: Int = 0, logId: Long = 0L, msgId: Long = 0L) {
+        if (msgInfo.type != "sms") return
         try {
             val sender = rule.senderList[senderIndex]
             if (sender.status != 1) {
@@ -117,19 +101,9 @@ object SendUtils {
             }
 
             when (sender.type) {
-                TYPE_DINGTALK_GROUP_ROBOT -> {
-                    val settingVo = Gson().fromJson(sender.jsonSetting, DingtalkGroupRobotSetting::class.java)
-                    DingtalkGroupRobotUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
-                }
-
                 TYPE_EMAIL -> {
                     val settingVo = Gson().fromJson(sender.jsonSetting, EmailSetting::class.java)
                     EmailUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
-                }
-
-                TYPE_BARK -> {
-                    val settingVo = Gson().fromJson(sender.jsonSetting, BarkSetting::class.java)
-                    BarkUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
                 }
 
                 TYPE_WEBHOOK -> {
@@ -147,49 +121,9 @@ object SendUtils {
                     WeworkAgentUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
                 }
 
-                TYPE_SERVERCHAN -> {
-                    val settingVo = Gson().fromJson(sender.jsonSetting, ServerchanSetting::class.java)
-                    ServerchanUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
-                }
-
-                TYPE_TELEGRAM -> {
-                    val settingVo = Gson().fromJson(sender.jsonSetting, TelegramSetting::class.java)
-                    TelegramUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
-                }
-
                 TYPE_SMS -> {
                     val settingVo = Gson().fromJson(sender.jsonSetting, SmsSetting::class.java)
                     SmsUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
-                }
-
-                TYPE_FEISHU -> {
-                    val settingVo = Gson().fromJson(sender.jsonSetting, FeishuSetting::class.java)
-                    FeishuUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
-                }
-
-                TYPE_PUSHPLUS -> {
-                    val settingVo = Gson().fromJson(sender.jsonSetting, PushplusSetting::class.java)
-                    PushplusUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
-                }
-
-                TYPE_GOTIFY -> {
-                    val settingVo = Gson().fromJson(sender.jsonSetting, GotifySetting::class.java)
-                    GotifyUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
-                }
-
-                TYPE_DINGTALK_INNER_ROBOT -> {
-                    val settingVo = Gson().fromJson(sender.jsonSetting, DingtalkInnerRobotSetting::class.java)
-                    DingtalkInnerRobotUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
-                }
-
-                TYPE_FEISHU_APP -> {
-                    val settingVo = Gson().fromJson(sender.jsonSetting, FeishuAppSetting::class.java)
-                    FeishuAppUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
-                }
-
-                TYPE_URL_SCHEME -> {
-                    val settingVo = Gson().fromJson(sender.jsonSetting, UrlSchemeSetting::class.java)
-                    UrlSchemeUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
                 }
 
                 TYPE_SOCKET -> {

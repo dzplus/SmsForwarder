@@ -1258,4 +1258,7 @@
     <string name="start_discovery">搜索设备</string>
     <string name="invalid_bluetooth_mac_address">蓝牙设备MAC地址无效，例如：AA:BB:CC:DD:EE:FF</string>
     <string name="auto_start_redmi"><![CDATA[红米手机：授权管理 -> 自启动管理 -> 允许应用自启动]]></string>
+    <string name="import_sms_backup_confirm">导入会替换现有短信规则和发送通道，并清空转发日志。继续吗？</string>
+    <string name="sms_backup_title">短信配置备份</string>
+    <string name="sms_backup_description">备份包含短信规则和发送通道（可能含凭据），不包含转发历史。请妥善保管文件。</string>
 </resources>

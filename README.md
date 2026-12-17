@@ -2,6 +2,8 @@
 
 # SmsForwarder-短信转发器
 
+> 本分支是短信精简版：保留企业微信（群机器人、应用消息）、邮件、Webhook、短信和 Socket。以下为原项目说明；精简版的范围与验证步骤见 [SMS Core](docs/sms-core.md)。
+
 [English Version](README_en.md)
 
 [![GitHub release](https://img.shields.io/github/release/pppscn/SmsForwarder.svg)](https://github.com/pppscn/SmsForwarder/releases) [![GitHub stars](https://img.shields.io/github/stars/pppscn/SmsForwarder)](https://github.com/pppscn/SmsForwarder/stargazers) [![GitHub forks](https://img.shields.io/github/forks/pppscn/SmsForwarder)](https://github.com/pppscn/SmsForwarder/network/members) [![GitHub issues](https://img.shields.io/github/issues/pppscn/SmsForwarder)](https://github.com/pppscn/SmsForwarder/issues) [![GitHub license](https://img.shields.io/github/license/pppscn/SmsForwarder)](https://github.com/pppscn/SmsForwarder/blob/main/LICENSE)

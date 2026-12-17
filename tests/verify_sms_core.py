@@ -1,0 +1,33 @@
+"""Guardrails for the SMS-only fork; not a replacement for Android tests."""
+from pathlib import Path
+import re
+import xml.etree.ElementTree as ET
+
+root = Path(__file__).resolve().parents[1]
+main = root / "app/src/main"
+code = main / "kotlin/cn/ppps/forwarder"
+wanted = ("EMAIL", "WEBHOOK", "WEWORK_ROBOT", "WEWORK_AGENT", "SMS", "SOCKET")
+read = lambda path: (code / path).read_text()
+sender_ui = read("fragment/SendersFragment.kt")
+dispatch = read("utils/SendUtils.kt")
+assert tuple(re.findall(r"^ +TYPE_(\w+) ->", dispatch, re.M)) == wanted
+assert tuple(re.findall(r"TYPE_(\w+)", re.search(r"smsChannelTypes = listOf\((.*?)\)", sender_ui)[1])) == wanted
+pages = re.findall(r'senders\.(\w+Fragment)"', sender_ui)
+assert pages == ["EmailFragment", "WebhookFragment", "WeworkRobotFragment",
+                 "WeworkAgentFragment", "SmsFragment", "SocketFragment"]
+types = dict(re.findall(r"^const val TYPE_(\w+) = (\d+)$", read("utils/Constants.kt"), re.M))
+assert [int(types[t]) for t in wanted] == [1, 3, 4, 5, 8, 15]
+assert 'if (msgInfo.type != "sms")' in read("workers/SendWorker.kt")
+assert "SmsCommandUtils" not in read("receiver/SmsReceiver.kt")
+android = "{http://schemas.android.com/apk/res/android}"
+manifest = ET.parse(main / "AndroidManifest.xml")
+app = manifest.getroot().find("application")
+receivers = {x.attrib[android + "name"] for x in app.findall("receiver")}
+services = {x.attrib[android + "name"] for x in app.findall("service")}
+assert receivers == {".receiver.BootCompletedReceiver", ".receiver.SmsReceiver"}
+assert services == {".service.ForegroundService"}
+for name in ("READ_CALL_LOG", "READ_CONTACTS", "ACCESS_FINE_LOCATION", "MANAGE_EXTERNAL_STORAGE"):
+    assert not any(x.attrib[android + "name"].endswith("." + name) for x in manifest.getroot().findall("uses-permission"))
+for xml in (main / "res").rglob("*.xml"):
+    ET.parse(xml)
+print("SMS Core: UI/dispatch parity, channel IDs, entry points, permissions and XML passed")
