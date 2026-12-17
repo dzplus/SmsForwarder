@@ -33,6 +33,7 @@ import cn.ppps.forwarder.utils.FILED_PACKAGE_NAME
 import cn.ppps.forwarder.utils.FILED_PHONE_NUM
 import cn.ppps.forwarder.utils.FILED_TRANSPOND_ALL
 import cn.ppps.forwarder.utils.FILED_UID
+import cn.ppps.forwarder.forwarding.ForwardingPolicy
 import cn.ppps.forwarder.utils.RuleLineUtils
 import cn.ppps.forwarder.utils.SENDER_LOGIC_UNTIL_FAIL
 import cn.ppps.forwarder.utils.SENDER_LOGIC_UNTIL_SUCCESS
@@ -40,8 +41,6 @@ import cn.ppps.forwarder.utils.STATUS_OFF
 import com.xuexiang.xutil.resource.ResUtils.getString
 import kotlinx.parcelize.Parcelize
 import java.util.Date
-import java.util.regex.Pattern
-import java.util.regex.PatternSyntaxException
 
 @Parcelize
 @Entity(
@@ -238,49 +237,7 @@ data class Rule(
         return mixChecked
     }
 
-    //内容分支
-    private fun checkValue(msgValue: String?): Boolean {
-        if (msgValue == null) return false
-
-        fun evaluateCondition(condition: String): Boolean {
-            return when (check) {
-                CHECK_IS -> msgValue == condition
-                CHECK_NOT_IS -> msgValue != condition
-                CHECK_CONTAIN -> msgValue.contains(condition)
-                CHECK_NOT_CONTAIN -> !msgValue.contains(condition)
-                CHECK_START_WITH -> msgValue.startsWith(condition)
-                CHECK_END_WITH -> msgValue.endsWith(condition)
-                CHECK_REGEX -> try {
-                    val pattern = Pattern.compile(condition, Pattern.CASE_INSENSITIVE)
-                    val matcher = pattern.matcher(msgValue)
-                    matcher.find()
-                } catch (e: PatternSyntaxException) {
-                    false
-                }
-
-                else -> false
-            }
-        }
-
-        fun parseAndEvaluate(expression: String): Boolean {
-            // Split by "||" and evaluate each segment joined by "&&"
-            val orGroups = expression.split("||")
-            return orGroups.any { orGroup ->
-                val andGroups = orGroup.split("&&")
-                andGroups.all { andGroup ->
-                    val trimmedCondition = andGroup.trim()
-                    evaluateCondition(trimmedCondition)
-                }
-            }
-        }
-
-        val checked = if (value.contains("&&") || value.contains("||")) {
-            parseAndEvaluate(value)
-        } else {
-            evaluateCondition(value)
-        }
-
-        return checked
-    }
+    private fun checkValue(msgValue: String?): Boolean =
+        msgValue != null && ForwardingPolicy.matchesText(msgValue, check, value)
 
 }

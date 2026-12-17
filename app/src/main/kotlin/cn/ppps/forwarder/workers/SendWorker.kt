@@ -80,7 +80,7 @@ class SendWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                     return@withContext Result.failure(workDataOf("send" to "failed"))
                 }
 
-                val msg = Msg(0, msgInfo.type, msgInfo.from, msgInfo.content, msgInfo.simSlot, msgInfo.simInfo, msgInfo.subId, msgInfo.callType)
+                val msg = Msg(0, msgInfo.type, msgInfo.from, msgInfo.content, msgInfo.simSlot, msgInfo.simInfo, msgInfo.subId, msgInfo.callType, time = msgInfo.date)
                 val msgId = Core.msg.insert(msg)
                 for (rule in ruleListMatched) {
                     val sender = rule.senderList.firstOrNull() ?: continue
@@ -95,7 +95,7 @@ class SendWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 }
 
             } catch (e: Exception) {
-                return@withContext Result.failure(workDataOf("send" to e.message.toString()))
+                return@withContext Result.failure(workDataOf("send" to e.javaClass.simpleName))
             }
 
             return@withContext Result.success()

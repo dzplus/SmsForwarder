@@ -6,6 +6,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import cn.ppps.forwarder.R
 import cn.ppps.forwarder.core.Core
+import cn.ppps.forwarder.forwarding.ForwardingPolicy
 import cn.ppps.forwarder.database.entity.MsgAndLogs
 import cn.ppps.forwarder.database.entity.Rule
 import cn.ppps.forwarder.entity.MsgInfo
@@ -25,6 +26,7 @@ import cn.ppps.forwarder.utils.sender.WeworkRobotUtils
 import cn.ppps.forwarder.workers.SendLogicWorker
 import cn.ppps.forwarder.workers.SendWorker
 import cn.ppps.forwarder.workers.UpdateLogsWorker
+import cn.ppps.forwarder.workers.WebhookDeliveryWorker
 import com.google.gson.Gson
 import com.jeremyliao.liveeventbus.LiveEventBus
 import com.xuexiang.xutil.XUtil
@@ -81,18 +83,16 @@ object SendUtils {
 
             //免打扰(禁用转发)：日期段 与 时间段 为「与」关系，且至少配置一项才生效
             //未配置星期视为「不限星期」，未配置时段视为「不限时段」，二者都命中才拦截
-            val silentDayOfWeek = rule.silentDayOfWeek.split(",").mapNotNull { it.trim().toIntOrNull() }
-            val dayConfigured = silentDayOfWeek.isNotEmpty()
-            val periodConfigured = rule.silentPeriodStart != rule.silentPeriodEnd
-            if (dayConfigured || periodConfigured) {
-                val dayMatched = !dayConfigured || silentDayOfWeek.contains(Calendar.getInstance().get(Calendar.DAY_OF_WEEK))
-                val periodMatched = !periodConfigured || DataProvider.isCurrentTimeInPeriod(rule.silentPeriodStart, rule.silentPeriodEnd)
-                if (dayMatched && periodMatched) {
-                    Log.d(TAG, "免打扰(禁用转发)时间段")
-                    updateLogs(logId, 0, getString(R.string.silent_time_period))
-                    senderLogic(0, msgInfo, rule, senderIndex, msgId)
-                    return
-                }
+            val silentDays = rule.silentDayOfWeek.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
+            val hasPeriod = rule.silentPeriodStart != rule.silentPeriodEnd
+            if (ForwardingPolicy.isQuiet(
+                silentDays, Calendar.getInstance().get(Calendar.DAY_OF_WEEK), hasPeriod,
+                hasPeriod && DataProvider.isCurrentTimeInPeriod(rule.silentPeriodStart, rule.silentPeriodEnd)
+            )) {
+                Log.d(TAG, "免打扰(禁用转发)时间段")
+                updateLogs(logId, 0, getString(R.string.silent_time_period))
+                senderLogic(0, msgInfo, rule, senderIndex, msgId)
+                return
             }
 
             when (sender.type) {
@@ -102,8 +102,15 @@ object SendUtils {
                 }
 
                 TYPE_WEBHOOK -> {
-                    val settingVo = Gson().fromJson(sender.jsonSetting, WebhookSetting::class.java)
-                    WebhookUtils.sendMsg(settingVo, msgInfo, rule, senderIndex, logId, msgId)
+                    if (logId > 0L && msgId > 0L) {
+                        WebhookDeliveryWorker.enqueue(XUtil.getContext(), logId, rule)
+                    } else {
+                        val setting = Gson().fromJson(sender.jsonSetting, WebhookSetting::class.java)
+                        WebhookUtils.sendAttempt(setting, msgInfo, rule) { outcome ->
+                            updateLogs(logId, outcome.logStatus, WebhookUtils.summary(outcome))
+                            if (outcome.canAdvance) senderLogic(outcome.logStatus, msgInfo, rule, senderIndex, msgId)
+                        }
+                    }
                 }
 
                 TYPE_WEWORK_ROBOT -> {
@@ -139,9 +146,9 @@ object SendUtils {
 
     //发送通道执行逻辑：ALL=全部执行, UntilFail=失败即终止, UntilSuccess=成功即终止, Retry=重试发送
     fun senderLogic(status: Int, msgInfo: MsgInfo, rule: Rule?, senderIndex: Int = 0, msgId: Long = 0L) {
-        if (rule == null || rule.senderLogic == SENDER_LOGIC_RETRY) return
+        if (rule == null) return
 
-        if (senderIndex < rule.senderList.count() - 1 && (rule.senderLogic == SENDER_LOGIC_ALL || (status == 2 && rule.senderLogic == SENDER_LOGIC_UNTIL_FAIL) || (status == 0 && rule.senderLogic == SENDER_LOGIC_UNTIL_SUCCESS))) {
+        if (ForwardingPolicy.advance(rule.senderLogic, status, senderIndex < rule.senderList.lastIndex)) {
             val request = OneTimeWorkRequestBuilder<SendLogicWorker>().setInputData(
                 workDataOf(
                     Worker.SEND_MSG_INFO to Gson().toJson(msgInfo),

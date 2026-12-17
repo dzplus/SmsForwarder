@@ -7,10 +7,10 @@ import cn.ppps.forwarder.database.entity.Rule
 import cn.ppps.forwarder.entity.MsgInfo
 import cn.ppps.forwarder.entity.setting.WebhookSetting
 import cn.ppps.forwarder.utils.AppUtils
+import cn.ppps.forwarder.forwarding.WebhookOutcome
 import cn.ppps.forwarder.utils.SendUtils
 import cn.ppps.forwarder.utils.SettingUtils
 import cn.ppps.forwarder.utils.interceptor.BasicAuthInterceptor
-import cn.ppps.forwarder.utils.interceptor.NoContentInterceptor
 import com.google.gson.Gson
 import com.xuexiang.xhttp2.XHttp
 import com.xuexiang.xhttp2.callback.SimpleCallBack
@@ -27,6 +27,9 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
 import java.util.Date
+import io.reactivex.disposables.Disposable
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -34,16 +37,25 @@ import javax.crypto.spec.SecretKeySpec
 class WebhookUtils {
     companion object {
 
-        private val TAG: String = WebhookUtils::class.java.simpleName
+        // The settings screen uses the same classifier, but does not create a history row.
+        fun sendMsg(setting: WebhookSetting, msgInfo: MsgInfo) {
+            sendAttempt(setting, msgInfo, null) { outcome ->
+                SendUtils.updateLogs(0, outcome.logStatus, summary(outcome))
+            }
+        }
 
-        fun sendMsg(
+        internal fun summary(outcome: WebhookOutcome): String = when (outcome) {
+            WebhookOutcome.ACCEPTED -> ""
+            WebhookOutcome.REJECTED -> "Response did not match or HTTP request was rejected"
+            WebhookOutcome.UNKNOWN -> "Delivery unknown; not retried automatically"
+        }
+
+        internal fun sendAttempt(
             setting: WebhookSetting,
             msgInfo: MsgInfo,
-            rule: Rule? = null,
-            senderIndex: Int = 0,
-            logId: Long = 0L,
-            msgId: Long = 0L
-        ) {
+            rule: Rule?,
+            complete: (WebhookOutcome) -> Unit
+        ): Disposable {
             val from: String = msgInfo.from
             val content: String = if (rule != null) {
                 msgInfo.getContentForSend(rule.smsTemplate, rule.regexReplace, rule.title)
@@ -248,28 +260,39 @@ class WebhookUtils {
                 }
             }
 
-            request.ignoreHttpsCert() //忽略https证书
-                .retryCount(SettingUtils.requestRetryTimes) //超时重试的次数
-                .retryDelay(SettingUtils.requestDelayTime * 1000) //超时重试的延迟时间
-                .retryIncreaseDelay(SettingUtils.requestDelayTime * 1000) //超时重试叠加延时
-                .timeStamp(true) //url自动追加时间戳，避免缓存
-                .addInterceptor(NoContentInterceptor(logId)) //拦截 HTTP 204 响应
+            val httpStatus = AtomicInteger(-1)
+            val completed = AtomicBoolean()
+            val requiresMatch = setting.response.isNotEmpty()
+            fun finish(outcome: WebhookOutcome) {
+                if (completed.compareAndSet(false, true)) complete(outcome)
+            }
+            return request.ignoreHttpsCert()
+                // An ambiguous delivery must not trigger transport-level callback retries.
+                .retryCount(0)
+                .timeStamp(true)
+                .addInterceptor { chain ->
+                    chain.proceed(chain.request()).also { httpStatus.set(it.code()) }
+                }
                 .execute(object : SimpleCallBack<String>() {
-
                     override fun onError(e: ApiException) {
-                        val status = if (setting.response.isNotEmpty() && e.detailMessage.contains(setting.response)) 2 else 0
-                        SendUtils.updateLogs(logId, status, if (status == 2) "" else "Request error")
-                        SendUtils.senderLogic(status, msgInfo, rule, senderIndex, msgId)
+                        val code = httpStatus.get().takeIf { it > 0 }
+                        val outcome = when {
+                            code != null && code !in 200..299 -> WebhookOutcome.REJECTED
+                            code != null && (!requiresMatch || code == 204) ->
+                                WebhookOutcome.fromHttp(code, requiresMatch, false)
+                            else -> WebhookOutcome.UNKNOWN
+                        }
+                        finish(outcome)
                     }
 
                     override fun onSuccess(response: String) {
-                        val status = if (setting.response.isNotEmpty() && !response.contains(setting.response)) 0 else 2
-                        SendUtils.updateLogs(logId, status, if (status == 2) "" else "Response did not match")
-                        SendUtils.senderLogic(status, msgInfo, rule, senderIndex, msgId)
+                        finish(WebhookOutcome.fromHttp(
+                            httpStatus.get().takeIf { it > 0 },
+                            requiresMatch,
+                            requiresMatch && response.contains(setting.response)
+                        ))
                     }
-
                 })
-
         }
 
         //JSON需要转义的字符

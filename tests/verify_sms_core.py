@@ -81,6 +81,14 @@ for sender in ("Email", "Sms", "Socket", "Webhook", "WeworkAgent", "WeworkRobot"
     assert "LoggingInterceptor" not in source
     assert "e.displayMessage)" not in source
     assert not re.search(r"updateLogs\(logId,\s*\w+,\s*(response|message|result.second)\)", source)
+# First delivery slice uses a keyed Room record; other workers retain their existing format.
+webhook_worker = read("workers/WebhookDeliveryWorker.kt")
+assert "ExistingWorkPolicy.KEEP" in webhook_worker
+assert "Worker.SEND_MSG_INFO" not in webhook_worker and "Worker.RULE" not in webhook_worker
+assert "runAttemptCount > 0" in webhook_worker
+assert "finishWebhook(" in webhook_worker
+assert not (code / "utils/interceptor/NoContentInterceptor.kt").exists()
+assert ".retryCount(0)" in read("utils/sender/WebhookUtils.kt")
 for xml in (main / "res").rglob("*.xml"):
     ET.parse(xml)
 print("SMS Core: UI/dispatch parity, channel IDs, entry points, permissions and XML passed")

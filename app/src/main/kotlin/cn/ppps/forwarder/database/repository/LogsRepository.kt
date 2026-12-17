@@ -22,6 +22,9 @@ class LogsRepository(private val logsDao: LogsDao) {
     fun updateResponse(id: Long, response: String): Int = logsDao.updateResponse(id, response)
 
     fun getOne(id: Long) = logsDao.getOne(id)
+    fun findOne(id: Long) = logsDao.findOne(id)
+    fun markWebhookPending(id: Long) = logsDao.markWebhookPending(id)
+    fun finishWebhook(id: Long, status: Int, summary: String) = logsDao.finishWebhook(id, status, summary)
 
     fun getIdsByTimeAndStatus(hours: Int, statusList: List<Int>): List<Logs> {
         var sql = "SELECT * FROM Logs WHERE 1=1"

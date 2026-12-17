@@ -62,6 +62,21 @@ interface LogsDao {
     @Query("SELECT * FROM Logs where id=:id")
     fun getOne(id: Long): LogsAndRuleAndSender
 
+    @Transaction
+    @Query("SELECT * FROM Logs WHERE id = :id")
+    fun findOne(id: Long): LogsAndRuleAndSender?
+
+    @Query("UPDATE Logs SET forward_status=1 WHERE id=:id")
+    fun markWebhookPending(id: Long): Int
+
+    @Query(
+        "UPDATE Logs SET forward_status=:status, forward_response=" +
+            "CASE WHEN trim(forward_response) IN ('', 'ok') THEN :summary " +
+            "ELSE forward_response || '\n--------------------\n' || :summary END " +
+            "WHERE id=:id AND forward_status=1"
+    )
+    fun finishWebhook(id: Long, status: Int, summary: String): Int
+
     @Query("SELECT count(*) FROM Logs where type=:type and forward_status=:forwardStatus")
     fun count(type: String, forwardStatus: Int): Single<Int>
 
