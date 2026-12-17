@@ -34,7 +34,6 @@ import cn.ppps.forwarder.utils.KEY_SENDER_CLONE
 import cn.ppps.forwarder.utils.KEY_SENDER_ID
 import cn.ppps.forwarder.utils.KEY_SENDER_TEST
 import cn.ppps.forwarder.utils.KEY_SENDER_TYPE
-import cn.ppps.forwarder.utils.Log
 import cn.ppps.forwarder.utils.SettingUtils
 import cn.ppps.forwarder.utils.XToastUtils
 import cn.ppps.forwarder.utils.mail.OpenKeychainHelper
@@ -209,8 +208,6 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
             override fun onSubscribe(d: Disposable) {}
 
             override fun onError(e: Throwable) {
-                e.printStackTrace()
-                Log.e(TAG, "onError:$e")
             }
 
             override fun onSuccess(sender: Sender) {
@@ -223,7 +220,6 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
                 binding!!.etName.setText(sender.name)
                 binding!!.sbEnable.isChecked = sender.status == 1
                 val settingVo = Gson().fromJson(sender.jsonSetting, EmailSetting::class.java)
-                Log.d(TAG, settingVo.toString())
                 if (settingVo != null) {
                     if (!TextUtils.isEmpty(settingVo.mailType)) {
                         mailType = settingVo.mailType
@@ -301,13 +297,10 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
                     Thread {
                         try {
                             val settingVo = checkSetting()
-                            Log.d(TAG, settingVo.toString())
                             val name = binding!!.etName.text.toString().trim().takeIf { it.isNotEmpty() } ?: getString(R.string.test_sender_name)
                             val msgInfo = MsgInfo("sms", getString(R.string.test_phone_num), String.format(getString(R.string.test_sender_sms), name), Date(), getString(R.string.test_sim_info))
                             EmailUtils.sendMsg(settingVo, msgInfo)
                         } catch (e: Exception) {
-                            e.printStackTrace()
-                            Log.e(TAG, "onClick error:$e")
                             LiveEventBus.get(EVENT_TOAST_ERROR, String::class.java).post(e.message.toString())
                         }
                         LiveEventBus.get(KEY_SENDER_TEST, String::class.java).post("finish")
@@ -339,7 +332,6 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
                     val settingVo = checkSetting()
                     if (isClone) senderId = 0
                     val senderNew = Sender(senderId, senderType, name, Gson().toJson(settingVo), status)
-                    Log.d(TAG, senderNew.toString())
 
                     viewModel.insertOrUpdate(senderNew)
                     XToastUtils.success(R.string.tipSaveSuccess)
@@ -349,8 +341,6 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
             }
         } catch (e: Exception) {
             XToastUtils.error(e.message.toString())
-            e.printStackTrace()
-            Log.e(TAG, "onClick error:$e")
         }
     }
 
@@ -365,7 +355,6 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
             if (!CommonUtils.checkEmail(email)) {
                 throw Exception(String.format(getString(R.string.invalid_recipient_email), email))
             }
-            Log.d(TAG, "email: $email, cert: $cert")
             when (encryptionProtocol) {
                 "OpenKeychain" -> {
                     if (!OpenKeychainHelper.isProviderInstalled(requireContext())) {
@@ -388,9 +377,7 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
                                 keyStore.load(fileInputStream, cert.second.toCharArray())
                                 val alias = keyStore.aliases().nextElement()
                                 val recipientPublicKey = keyStore.getCertificate(alias) as X509Certificate
-                                Log.d(TAG, "PKCS12 Certificate: $recipientPublicKey")
                             } catch (e: Exception) {
-                                e.printStackTrace()
                                 throw Exception(String.format(getString(R.string.invalid_pkcs12_certificate), email))
                             }
                         }
@@ -406,9 +393,7 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
                                 }
                                 val certFactory = CertificateFactory.getInstance("X.509")
                                 val recipientPublicKey = certFactory.generateCertificate(fileInputStream) as X509Certificate
-                                Log.d(TAG, "X.509 Certificate: $recipientPublicKey")
                             } catch (e: Exception) {
-                                e.printStackTrace()
                                 throw Exception(String.format(getString(R.string.invalid_x509_certificate), email))
                             }
                         }
@@ -429,9 +414,7 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
                                 val recipientPGPSecretKeyRing = PGPainless.readKeyRing().secretKeyRing(recipientPrivateKeyStream)
                                 val recipientPGPPublicKeyRing = PGPainless.extractCertificate(recipientPGPSecretKeyRing!!)
                                 val keyInfo = KeyRingInfo(recipientPGPPublicKeyRing)
-                                Log.d(TAG, "recipientPGPPublicKeyRing: $keyInfo")
                             } catch (e: Exception) {
-                                e.printStackTrace()
                                 throw Exception(String.format(getString(R.string.invalid_x509_certificate), email))
                             }
                         }
@@ -447,9 +430,7 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
                                 }
                                 val recipientPGPPublicKeyRing = PGPainless.readKeyRing().publicKeyRing(recipientPublicKeyStream)
                                 val keyInfo = KeyRingInfo(recipientPGPPublicKeyRing!!)
-                                Log.d(TAG, "recipientPGPPublicKeyRing: $keyInfo")
                             } catch (e: Exception) {
-                                e.printStackTrace()
                                 throw Exception(String.format(getString(R.string.invalid_x509_certificate), email))
                             }
                         }
@@ -488,9 +469,7 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
                         keyStore.load(senderPrivateKeyStream, password.toCharArray())
                         val alias = keyStore.aliases().nextElement()
                         val certificate = keyStore.getCertificate(alias) as X509Certificate
-                        Log.d(TAG, "PKCS12 Certificate: $certificate")
                     } catch (e: Exception) {
-                        e.printStackTrace()
                         throw Exception(getString(R.string.invalid_sender_keystore))
                     }
                 }
@@ -499,9 +478,7 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
                     try {
                         val senderPGPSecretKeyRing = PGPainless.readKeyRing().secretKeyRing(senderPrivateKeyStream)
                         val keyInfo = KeyRingInfo(senderPGPSecretKeyRing!!)
-                        Log.d(TAG, "senderPGPSecretKeyRing: $keyInfo")
                     } catch (e: Exception) {
-                        e.printStackTrace()
                         throw Exception(getString(R.string.invalid_sender_keystore))
                     }
                 }
@@ -527,12 +504,9 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
         val etRecipientKeystore = itemAddRecipient.findViewById<EditText>(R.id.et_recipient_keystore)
         val etRecipientPassword = itemAddRecipient.findViewById<EditText>(R.id.et_recipient_password)
         etRecipientEmail.setText(email)
-        Log.d(TAG, "cert: $cert")
         when (cert) {
             is String -> etRecipientKeystore.setText(cert)
             is Pair<*, *> -> {
-                Log.d(TAG, "cert.first: ${cert.first}")
-                Log.d(TAG, "cert.second: ${cert.second}")
                 etRecipientKeystore.setText(cert.first.toString())
                 etRecipientPassword.setText(cert.second.toString())
             }
@@ -578,7 +552,6 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
             val password = etRecipientPassword.text.toString().trim()
             recipients[email] = Pair(keystore, password)
         }
-        Log.d(TAG, "recipients: $recipients")
         return recipients
     }
 
@@ -694,7 +667,6 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
                                 try {
                                     startIntentSenderForResult(pi.intentSender, REQUEST_CODE_OPENKEYCHAIN_SIGN_KEY, null, 0, 0, 0, null)
                                 } catch (e: Exception) {
-                                    e.printStackTrace()
                                     XToastUtils.error(String.format(getString(R.string.openkeychain_check_failed), e.message))
                                 }
                             }
@@ -709,8 +681,6 @@ class EmailFragment : BaseFragment<FragmentSendersEmailBinding?>(), View.OnClick
                     }
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
-                Log.e(TAG, "pickOpenKeychainSignKey error: $e")
                 requireActivity().runOnUiThread {
                     XToastUtils.error(String.format(getString(R.string.openkeychain_check_failed), e.message))
                 }

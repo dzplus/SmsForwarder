@@ -3,13 +3,9 @@ package cn.ppps.forwarder.activity
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.widget.LinearLayout
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayout
 import com.hjq.permissions.OnPermissionCallback
 import com.hjq.permissions.XXPermissions
@@ -17,14 +13,8 @@ import com.hjq.permissions.permission.PermissionLists
 import com.hjq.permissions.permission.base.IPermission
 import cn.ppps.forwarder.App
 import cn.ppps.forwarder.R
-import cn.ppps.forwarder.adapter.menu.DrawerAdapter
-import cn.ppps.forwarder.adapter.menu.DrawerItem
-import cn.ppps.forwarder.adapter.menu.SimpleItem
-import cn.ppps.forwarder.adapter.menu.SpaceItem
 import cn.ppps.forwarder.core.BaseActivity
-import cn.ppps.forwarder.core.webview.AgentWebActivity
 import cn.ppps.forwarder.databinding.ActivityMainBinding
-import cn.ppps.forwarder.fragment.AboutFragment
 import cn.ppps.forwarder.fragment.LogsFragment
 import cn.ppps.forwarder.fragment.RulesFragment
 import cn.ppps.forwarder.fragment.SendersFragment
@@ -33,32 +23,18 @@ import cn.ppps.forwarder.service.ForegroundService
 import cn.ppps.forwarder.utils.ACTION_START
 import cn.ppps.forwarder.utils.SettingUtils
 import cn.ppps.forwarder.utils.XToastUtils
-import com.xuexiang.xui.utils.ResUtils
-import com.xuexiang.xui.utils.ThemeUtils
-import com.xuexiang.xui.utils.ViewUtils
 import com.xuexiang.xui.utils.WidgetUtils
-import com.yarolegovich.slidingrootnav.SlideGravity
-import com.yarolegovich.slidingrootnav.SlidingRootNav
-import com.yarolegovich.slidingrootnav.SlidingRootNavBuilder
-import com.yarolegovich.slidingrootnav.callback.DragStateListener
 
 @Suppress("PrivatePropertyName", "unused", "DEPRECATION")
-class MainActivity : BaseActivity<ActivityMainBinding?>(), DrawerAdapter.OnItemSelectedListener {
+class MainActivity : BaseActivity<ActivityMainBinding?>() {
 
     private val TAG: String = MainActivity::class.java.simpleName
     private val POS_LOG = 0
     private val POS_RULE = 1
     private val POS_SENDER = 2
     private val POS_SETTING = 3
-    private val POS_HELP = 5
-    private val POS_ABOUT = 6
 
     private lateinit var mTabLayout: TabLayout
-    private lateinit var mSlidingRootNav: SlidingRootNav
-    private lateinit var mLLMenu: LinearLayout
-    private lateinit var mMenuTitles: Array<String>
-    private lateinit var mMenuIcons: Array<Drawable>
-    private lateinit var mAdapter: DrawerAdapter
 
     override fun viewBindingInflate(inflater: LayoutInflater?): ActivityMainBinding {
         return ActivityMainBinding.inflate(inflater!!)
@@ -67,9 +43,7 @@ class MainActivity : BaseActivity<ActivityMainBinding?>(), DrawerAdapter.OnItemS
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        initData()
         initViews()
-        initSlidingMenu(savedInstanceState)
 
         //不在最近任务列表中显示
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && SettingUtils.enableExcludeFromRecents) {
@@ -125,7 +99,6 @@ class MainActivity : BaseActivity<ActivityMainBinding?>(), DrawerAdapter.OnItemS
         switchPage(LogsFragment::class.java)
         mTabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
-                mAdapter.setSelected(tab.position)
                 when (tab.position) {
                     POS_LOG -> switchPage(LogsFragment::class.java)
                     POS_RULE -> switchPage(RulesFragment::class.java)
@@ -139,12 +112,6 @@ class MainActivity : BaseActivity<ActivityMainBinding?>(), DrawerAdapter.OnItemS
         })
     }
 
-    private fun initData() {
-        mMenuTitles = ResUtils.getStringArray(this, R.array.menu_titles)
-        mMenuIcons = ResUtils.getDrawableArray(this, R.array.menu_icons)
-
-    }
-
     //按返回键不退出回到桌面
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
@@ -152,71 +119,5 @@ class MainActivity : BaseActivity<ActivityMainBinding?>(), DrawerAdapter.OnItemS
         intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
         intent.addCategory(Intent.CATEGORY_HOME)
         startActivity(intent)
-    }
-
-    fun openMenu() {
-        mSlidingRootNav.openMenu()
-    }
-
-    fun closeMenu() {
-        mSlidingRootNav.closeMenu()
-    }
-
-    fun isMenuOpen(): Boolean {
-        return mSlidingRootNav.isMenuOpened
-    }
-
-    private fun initSlidingMenu(savedInstanceState: Bundle?) {
-        mSlidingRootNav = SlidingRootNavBuilder(this).withGravity(if (ResUtils.isRtl(this)) SlideGravity.RIGHT else SlideGravity.LEFT).withMenuOpened(false).withContentClickableWhenMenuOpened(false).withSavedState(savedInstanceState).withMenuLayout(R.layout.menu_left_drawer).inject()
-        mLLMenu = mSlidingRootNav.layout.findViewById(R.id.ll_menu)
-        ViewUtils.setVisibility(mLLMenu, false)
-        mAdapter = DrawerAdapter(
-            mutableListOf(
-                createItemFor(POS_LOG).setChecked(true),
-                createItemFor(POS_RULE),
-                createItemFor(POS_SENDER),
-                createItemFor(POS_SETTING),
-                SpaceItem(15),
-                createItemFor(POS_HELP),
-                createItemFor(POS_ABOUT),
-            )
-        )
-        mAdapter.setListener(this)
-        val list: RecyclerView = findViewById(R.id.list)
-        list.isNestedScrollingEnabled = false
-        list.layoutManager = LinearLayoutManager(this)
-        list.adapter = mAdapter
-        mAdapter.setSelected(POS_LOG)
-        mSlidingRootNav.isMenuLocked = false
-        mSlidingRootNav.layout.addDragStateListener(object : DragStateListener {
-            override fun onDragStart() {
-                ViewUtils.setVisibility(mLLMenu, true)
-            }
-
-            override fun onDragEnd(isMenuOpened: Boolean) {
-                ViewUtils.setVisibility(mLLMenu, isMenuOpened)
-            }
-        })
-    }
-
-    override fun onItemSelected(position: Int) {
-        when (position) {
-            POS_LOG, POS_RULE, POS_SENDER, POS_SETTING -> {
-                val tab = mTabLayout.getTabAt(position)
-                tab?.select()
-                mSlidingRootNav.closeMenu()
-            }
-
-            POS_HELP -> AgentWebActivity.goWeb(this, getString(R.string.url_help))
-            POS_ABOUT -> openNewPage(AboutFragment::class.java)
-        }
-    }
-
-    private fun createItemFor(position: Int): DrawerItem<*> {
-        return SimpleItem(mMenuIcons[position], mMenuTitles[position])
-            .withIconTint(ThemeUtils.resolveColor(this, R.attr.xui_config_color_content_text))
-            .withTextTint(ThemeUtils.resolveColor(this, R.attr.xui_config_color_content_text))
-            .withSelectedIconTint(ThemeUtils.getMainThemeColor(this))
-            .withSelectedTextTint(ThemeUtils.getMainThemeColor(this))
     }
 }

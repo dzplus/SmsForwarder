@@ -4,10 +4,8 @@ import cn.ppps.forwarder.database.entity.Rule
 import cn.ppps.forwarder.entity.MsgInfo
 import cn.ppps.forwarder.entity.result.WeworkRobotResult
 import cn.ppps.forwarder.entity.setting.WeworkRobotSetting
-import cn.ppps.forwarder.utils.Log
 import cn.ppps.forwarder.utils.SendUtils
 import cn.ppps.forwarder.utils.SettingUtils
-import cn.ppps.forwarder.utils.interceptor.LoggingInterceptor
 import com.google.gson.Gson
 import com.xuexiang.xhttp2.XHttp
 import com.xuexiang.xhttp2.callback.SimpleCallBack
@@ -33,7 +31,6 @@ class WeworkRobotUtils private constructor() {
             }
 
             val requestUrl = setting.webHook
-            Log.i(TAG, "requestUrl:$requestUrl")
 
             val msgMap: MutableMap<String, Any> = mutableMapOf()
             msgMap["msgtype"] = if (setting.msgType == "markdown") "markdown" else "text"
@@ -58,7 +55,6 @@ class WeworkRobotUtils private constructor() {
             }
 
             val requestMsg: String = Gson().toJson(msgMap)
-            Log.i(TAG, "requestMsg:$requestMsg")
 
             XHttp.post(requestUrl)
                 .upJson(requestMsg)
@@ -67,21 +63,18 @@ class WeworkRobotUtils private constructor() {
                 .retryDelay(SettingUtils.requestDelayTime * 1000) //超时重试的延迟时间
                 .retryIncreaseDelay(SettingUtils.requestDelayTime * 1000) //超时重试叠加延时
                 .timeStamp(true) //url自动追加时间戳，避免缓存
-                .addInterceptor(LoggingInterceptor(logId)) //增加一个log拦截器, 记录请求日志
                 .execute(object : SimpleCallBack<String>() {
 
                     override fun onError(e: ApiException) {
-                        Log.e(TAG, e.detailMessage)
-                        SendUtils.updateLogs(logId, 0, e.displayMessage)
+                        SendUtils.updateLogs(logId, 0, "Request error")
                         SendUtils.senderLogic(0, msgInfo, rule, senderIndex, msgId)
                     }
 
                     override fun onSuccess(response: String) {
-                        Log.i(TAG, response)
 
                         val resp = Gson().fromJson(response, WeworkRobotResult::class.java)
                         val status = if (resp?.errcode == 0L) 2 else 0
-                        SendUtils.updateLogs(logId, status, response)
+                        SendUtils.updateLogs(logId, status, if (status == 2) "" else "WeCom rejected the request (code: ${resp?.errcode ?: "unknown"})")
                         SendUtils.senderLogic(status, msgInfo, rule, senderIndex, msgId)
                     }
 

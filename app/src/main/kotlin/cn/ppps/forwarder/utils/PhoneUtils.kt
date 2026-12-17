@@ -58,7 +58,6 @@ class PhoneUtils private constructor() {
                             simInfo.mNumber = subscriptionInfo.number?.toString()
                             simInfo.mCountryIso = subscriptionInfo.countryIso?.toString()
                             simInfo.mSubscriptionId = subscriptionInfo.subscriptionId
-                            Log.d(TAG, simInfo.toString())
                             infoList[simInfo.mSimSlotIndex] = simInfo
                         }
                     }
@@ -80,14 +79,12 @@ class PhoneUtils private constructor() {
                             simInfo.mNumber = cursor.getString(cursor.getColumnIndex("number"))
                             simInfo.mCountryIso = cursor.getString(cursor.getColumnIndex("mcc"))
                             //val id = cursor.getString(cursor.getColumnIndex("_id"))
-                            Log.d(TAG, simInfo.toString())
                             infoList[simInfo.mSimSlotIndex] = simInfo
                         } while (cursor.moveToNext())
                         cursor.close()
                     }
                 }
             } catch (e: java.lang.Exception) {
-                e.printStackTrace()
                 Log.e(TAG, "getSimMultiInfo:", e)
             }
             //仍然获取不到/只获取到一个->取出备注
@@ -141,7 +138,6 @@ class PhoneUtils private constructor() {
                     }
                 }
             }*/
-            Log.i(TAG, infoList.toString())
             return infoList
         }
 
@@ -150,7 +146,6 @@ class PhoneUtils private constructor() {
             return try {
                 Settings.Secure.getString(XUtil.getContentResolver(), "bluetooth_name")
             } catch (e: Exception) {
-                e.printStackTrace()
                 Log.e(TAG, "getDeviceName:", e)
                 Build.BRAND + " " + Build.MODEL
             }
@@ -174,12 +169,9 @@ class PhoneUtils private constructor() {
             }
 
             val mobiles = mobileList.replace("；", ";").replace("，", ";").replace(",", ";")
-            Log.d(TAG, "subId = $subId, mobiles = $mobiles, message = $message")
             val mobileArray = mobiles.split(";".toRegex()).toTypedArray()
             for (mobile in mobileArray) {
-                Log.d(TAG, "mobile = $mobile")
                 if (!isValidPhoneNumber(mobile)) {
-                    Log.e(TAG, "mobile ($mobile) is invalid!")
                     continue
                 }
 
@@ -214,7 +206,6 @@ class PhoneUtils private constructor() {
                         val divideContents = try {
                             smsManager.divideMessage(message)
                         } catch (e: Exception) {
-                            Log.e(TAG, "divideMessage() failed: ${e.message}, fallback to local split")
                             splitLongMessage(message)
                         }
 
@@ -229,7 +220,6 @@ class PhoneUtils private constructor() {
                         smsManager.sendTextMessage(mobile, null, message, sendPI, null)
                     }
                 } catch (e: Exception) {
-                    Log.e(TAG, "sendSms failed: ${e.message}", e)
                     return e.message.toString()
                 }
             }

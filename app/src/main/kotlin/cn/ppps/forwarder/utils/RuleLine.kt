@@ -32,18 +32,6 @@ class RuleLine(line: String, lineNum: Int, beforeRuleLine: RuleLine?) {
         val SURE_LIST: MutableList<String> = ArrayList()
         val CHECK_LIST: MutableList<String> = ArrayList()
 
-        const val TAG = "RuleLine"
-        private var START_LOG = true
-        fun startLog(startLog: Boolean) {
-            START_LOG = startLog
-        }
-
-        fun logg(msg: String?) {
-            if (START_LOG) {
-                Log.i(TAG, msg!!)
-            }
-        }
-
         init {
             CONJUNCTION_LIST.add("and")
             CONJUNCTION_LIST.add("or")
@@ -113,7 +101,6 @@ class RuleLine(line: String, lineNum: Int, beforeRuleLine: RuleLine?) {
             SURE_NOT -> mixChecked = !mixChecked
             else -> mixChecked = false
         }
-        logg("rule:$this checkMsg:$msg checked:$mixChecked")
         return mixChecked
     }
 
@@ -133,7 +120,6 @@ class RuleLine(line: String, lineNum: Int, beforeRuleLine: RuleLine?) {
                     val matcher = pattern.matcher(msgValue)
                     matcher.find()
                 } catch (e: PatternSyntaxException) {
-                    logg("PatternSyntaxException: ${e.description}, Index: ${e.index}, Message: ${e.message}, Pattern: ${e.pattern}")
                     false
                 }
 
@@ -158,8 +144,6 @@ class RuleLine(line: String, lineNum: Int, beforeRuleLine: RuleLine?) {
         } else {
             evaluateCondition(value)
         }
-
-        logg("checkValue $msgValue $check $value checked:$checked")
         return checked
     }
 
@@ -191,8 +175,6 @@ class RuleLine(line: String, lineNum: Int, beforeRuleLine: RuleLine?) {
     }
 
     init {
-        logg("----------$lineNum-----------------")
-        logg(line)
         //规则检验：
         //并且 是 手机号 相等 10086
         //[并且, 是, 手机号, 相等, 10086]
@@ -214,39 +196,29 @@ class RuleLine(line: String, lineNum: Int, beforeRuleLine: RuleLine?) {
         val valueBuilder = StringBuilder()
         for (i in line.indices) {
             val w = line[i].toString()
-            logg("walk over:$w")
 
             //控制阶段
             //开始处理头
             if (i == 0) {
                 if (" " == w) {
-                    logg("start to isCountHeading:")
                     isCountHeading = true
                 } else {
                     //直接进入处理中间体阶段
                     isDealMiddle = true
-                    logg("start to isDealMiddle:")
                 }
             }
             //正在数空格头，但是遇到非空格，阶段变更:由处理空头阶段  变为  处理 中间体阶段
             if (isCountHeading && " " != w) {
-                logg("isCountHeading to isDealMiddle:")
                 isCountHeading = false
                 isDealMiddle = true
             }
 
             //正在处理中间体，中间体数量够了，阶段变更：由处理中间体  变为  处理 value
             if (isDealMiddle && middleList.size == 4) {
-                logg("isDealMiddle done middleList:$middleList")
-                logg("isDealMiddle to isDealValue:")
                 isDealMiddle = false
                 isDealValue = true
             }
-            logg("isCountHeading:$isCountHeading")
-            logg("isDealMiddle:$isDealMiddle")
-            logg("isDealValue:$isDealValue")
             if (isCountHeading) {
-                logg("headSpaceNum++:$headSpaceNum")
                 headSpaceNum++
             }
             if (isDealMiddle) {
@@ -257,13 +229,11 @@ class RuleLine(line: String, lineNum: Int, beforeRuleLine: RuleLine?) {
                     } else {
                         //生成了一个中间体
                         middleList.add(buildMiddleWord.toString())
-                        logg("get Middle++:$buildMiddleWord")
                         StringBuilder()
                     }
                 } else {
                     //把w拼接到中间体上
                     buildMiddleWord.append(w)
-                    logg("buildMiddleWord length:" + buildMiddleWord.length + "buildMiddleWord:" + buildMiddleWord)
                 }
             }
             if (isDealValue) {
@@ -271,7 +241,6 @@ class RuleLine(line: String, lineNum: Int, beforeRuleLine: RuleLine?) {
                 valueBuilder.append(w)
             }
         }
-        logg("isDealValue done valueBuilder:$valueBuilder")
         if (middleList.size != 4) {
             throw Exception(lineNum.toString() + "行配置错误：每行必须有4段组成，例如： 并且 手机号 是 相等 ")
         }
@@ -279,18 +248,14 @@ class RuleLine(line: String, lineNum: Int, beforeRuleLine: RuleLine?) {
 
         //规则对齐
         if (beforeRuleLine != null) {
-            logg("beforeRuleLine :$beforeRuleLine")
-            logg("thisRuleLine :$this")
 
             //同级别
             if (headSpaceNum == beforeRuleLine.headSpaceNum) {
-                logg("同级别")
                 this.beforeRuleLine = beforeRuleLine
                 beforeRuleLine.nextRuleLine = this
             }
             //子级
             if (headSpaceNum - 1 == beforeRuleLine.headSpaceNum) {
-                logg("子级")
                 parentRuleLine = beforeRuleLine
                 beforeRuleLine.childRuleLine = this
             }
@@ -302,11 +267,9 @@ class RuleLine(line: String, lineNum: Int, beforeRuleLine: RuleLine?) {
                     fBeforeRuleLine = beforeRuleLine.parentRuleLine
                 }
                 while (fBeforeRuleLine != null) {
-                    logg("fBeforeRuleLine$fBeforeRuleLine")
 
                     //查找到同级别
                     if (headSpaceNum == fBeforeRuleLine.headSpaceNum) {
-                        logg("父级别")
                         this.beforeRuleLine = fBeforeRuleLine
                         fBeforeRuleLine.nextRuleLine = this
                         break
@@ -321,7 +284,6 @@ class RuleLine(line: String, lineNum: Int, beforeRuleLine: RuleLine?) {
                 }
             }
         } else {
-            logg("根级别")
         }
         conjunction = middleList[0]
         sure = middleList[1]
@@ -340,6 +302,5 @@ class RuleLine(line: String, lineNum: Int, beforeRuleLine: RuleLine?) {
         if (!CHECK_LIST.contains(check)) {
             throw Exception(lineNum.toString() + "行配置错误：比较词只支持：" + CHECK_LIST + " 但提供了" + check)
         }
-        logg("----------$lineNum==$this")
     }
 }

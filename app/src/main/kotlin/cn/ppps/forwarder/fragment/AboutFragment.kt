@@ -5,12 +5,11 @@ import android.view.ViewGroup
 import cn.ppps.forwarder.BuildConfig
 import cn.ppps.forwarder.R
 import cn.ppps.forwarder.core.BaseFragment
-import cn.ppps.forwarder.core.webview.AgentWebActivity
 import cn.ppps.forwarder.databinding.FragmentAboutBinding
 import cn.ppps.forwarder.utils.AppUtils
 import cn.ppps.forwarder.utils.CacheUtils
 import cn.ppps.forwarder.utils.CommonUtils.Companion.gotoProtocol
-import cn.ppps.forwarder.utils.CommonUtils.Companion.previewMarkdown
+import cn.ppps.forwarder.utils.CommonUtils.Companion.openInBrowser
 import cn.ppps.forwarder.utils.HistoryUtils
 import cn.ppps.forwarder.utils.XToastUtils
 import com.xuexiang.xaop.annotation.SingleClick
@@ -58,14 +57,13 @@ class AboutFragment : BaseFragment<FragmentAboutBinding?>(), SuperTextView.OnSup
             binding!!.menuCache.setLeftString(String.format(resources.getString(R.string.about_cache_size), CacheUtils.getTotalCacheSize(requireContext())))
         }
         binding!!.btnGithub.setOnClickListener {
-            AgentWebActivity.goWeb(context, getString(R.string.url_project_github))
+            openInBrowser(requireContext(), getString(R.string.url_project_github))
         }
         binding!!.btnGitee.setOnClickListener {
-            AgentWebActivity.goWeb(context, getString(R.string.url_project_gitee))
+            openInBrowser(requireContext(), getString(R.string.url_project_gitee))
         }
 
         binding!!.menuVersion.setOnSuperTextViewClickListener(this)
-        binding!!.menuDonation.setOnSuperTextViewClickListener(this)
         binding!!.menuUserProtocol.setOnSuperTextViewClickListener(this)
         binding!!.menuPrivacyProtocol.setOnSuperTextViewClickListener(this)
     }
@@ -83,10 +81,6 @@ class AboutFragment : BaseFragment<FragmentAboutBinding?>(), SuperTextView.OnSup
                         BuildConfig.GIT_COMMIT_ID
                     )
                 )
-            }
-
-            R.id.menu_donation -> {
-                previewMarkdown(this, getString(R.string.about_item_donation_link), getString(R.string.url_donation_link), false)
             }
 
             R.id.menu_user_protocol -> {

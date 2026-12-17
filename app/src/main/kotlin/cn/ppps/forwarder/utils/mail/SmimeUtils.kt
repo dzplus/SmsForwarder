@@ -72,7 +72,6 @@ class SmimeUtils(
             Transport.send(originalMessage)
             Pair(true, "Email sent successfully")
         } catch (e: Exception) {
-            e.printStackTrace()
             Pair(false, "Failed to send email: ${e.message}")
         }
     }
@@ -86,7 +85,6 @@ class SmimeUtils(
             Transport.send(signedMessage)
             Pair(true, "Email signed and sent successfully")
         } catch (e: Exception) {
-            e.printStackTrace()
             Pair(false, "Failed to sign and send email: ${e.message}")
         }
     }
@@ -100,7 +98,6 @@ class SmimeUtils(
             Transport.send(encryptedMessage)
             Pair(true, "Encrypted email sent successfully")
         } catch (e: Exception) {
-            e.printStackTrace()
             Pair(false, "Failed to send encrypted email: ${e.message}")
         }
     }
@@ -115,7 +112,6 @@ class SmimeUtils(
             Transport.send(encryptedMessage)
             Pair(true, "Signed and encrypted email sent successfully")
         } catch (e: Exception) {
-            e.printStackTrace()
             Pair(false, "Failed to send signed and encrypted email: ${e.message}")
         }
     }
@@ -142,7 +138,6 @@ class SmimeUtils(
                 name = MimeUtility.encodeText(name)
                 message.setFrom(InternetAddress("$name <$fromAlias>"))
             } catch (e: Exception) {
-                e.printStackTrace()
                 message.setFrom(InternetAddress(fromAlias))
             }
         }
@@ -150,7 +145,6 @@ class SmimeUtils(
         try {
             message.subject = MimeUtility.encodeText(subject.replace(":", "-").replace("\n", "-"))
         } catch (e: Exception) {
-            e.printStackTrace()
             message.subject = subject
         }
 

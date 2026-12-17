@@ -1,21 +1,17 @@
 package cn.ppps.forwarder.utils.sender
 
 import android.text.TextUtils
-import cn.ppps.forwarder.R
 import cn.ppps.forwarder.database.entity.Rule
 import cn.ppps.forwarder.entity.MsgInfo
 import cn.ppps.forwarder.entity.result.WeworkAgentResult
 import cn.ppps.forwarder.entity.setting.WeworkAgentSetting
-import cn.ppps.forwarder.utils.Log
 import cn.ppps.forwarder.utils.SendUtils
 import cn.ppps.forwarder.utils.SettingUtils
 import cn.ppps.forwarder.utils.SharedPreference
-import cn.ppps.forwarder.utils.interceptor.LoggingInterceptor
 import com.google.gson.Gson
 import com.xuexiang.xhttp2.XHttp
 import com.xuexiang.xhttp2.callback.SimpleCallBack
 import com.xuexiang.xhttp2.exception.ApiException
-import com.xuexiang.xutil.resource.ResUtils.getString
 import okhttp3.Credentials
 import okhttp3.Response
 import okhttp3.Route
@@ -48,7 +44,6 @@ class WeworkAgentUtils private constructor() {
             var getTokenUrl = "$customApi/cgi-bin/gettoken?"
             getTokenUrl += "corpid=" + setting.corpID
             getTokenUrl += "&corpsecret=" + setting.secret
-            Log.d(TAG, "getTokenUrl：$getTokenUrl")
 
             val request = XHttp.get(getTokenUrl)
 
@@ -58,12 +53,10 @@ class WeworkAgentUtils private constructor() {
                 val proxyPort = setting.proxyPort.toIntOrNull()
                     ?: throw IllegalArgumentException("Invalid proxy port")
 
-                Log.d(TAG, "proxyHost = ${setting.proxyHost}, proxyPort = $proxyPort")
                 request.okproxy(Proxy(setting.proxyType, InetSocketAddress(setting.proxyHost, proxyPort)))
 
                 //代理的鉴权账号密码
                 if (setting.proxyAuthenticator && (!TextUtils.isEmpty(setting.proxyUsername) || !TextUtils.isEmpty(setting.proxyPassword))) {
-                    Log.i(TAG, "proxyUsername = ${setting.proxyUsername}, proxyPassword = ${setting.proxyPassword}")
 
                     if (setting.proxyType == Proxy.Type.HTTP) {
                         request.okproxyAuthenticator { _: Route?, response: Response ->
@@ -87,18 +80,15 @@ class WeworkAgentUtils private constructor() {
                 .retryDelay(SettingUtils.requestDelayTime * 1000) //超时重试的延迟时间
                 .retryIncreaseDelay(SettingUtils.requestDelayTime * 1000) //超时重试叠加延时
                 .timeStamp(true) //url自动追加时间戳，避免缓存
-                .addInterceptor(LoggingInterceptor(logId)) //增加一个log拦截器, 记录请求日志
                 .execute(object : SimpleCallBack<String>() {
 
                     override fun onError(e: ApiException) {
-                        Log.e(TAG, e.detailMessage)
                         val status = 0
-                        SendUtils.updateLogs(logId, status, e.displayMessage)
+                        SendUtils.updateLogs(logId, status, if (status == 2) "" else "Request error")
                         SendUtils.senderLogic(status, msgInfo, rule, senderIndex, msgId)
                     }
 
                     override fun onSuccess(response: String) {
-                        Log.i(TAG, response)
 
                         val resp = Gson().fromJson(response, WeworkAgentResult::class.java)
                         if (resp?.errcode == 0L) {
@@ -106,7 +96,7 @@ class WeworkAgentUtils private constructor() {
                             expiresIn = System.currentTimeMillis() + ((resp.expires_in ?: 7200) - 120) * 1000L //提前2分钟过期
                             sendTextMsg(setting, msgInfo, rule, senderIndex, logId, msgId)
                         } else {
-                            SendUtils.updateLogs(logId, 0, String.format(getString(R.string.request_failed_tips), response))
+                            SendUtils.updateLogs(logId, 0, "WeCom authentication rejected (code: ${resp?.errcode ?: "unknown"})")
                             SendUtils.senderLogic(0, msgInfo, rule, senderIndex, msgId)
                         }
                     }
@@ -142,9 +132,7 @@ class WeworkAgentUtils private constructor() {
             val accessToken: String by SharedPreference("access_token_" + setting.agentID, "")
             val customApi = if (TextUtils.isEmpty(setting.customizeAPI)) "https://qyapi.weixin.qq.com" else setting.customizeAPI
             val requestUrl = "$customApi/cgi-bin/message/send?access_token=$accessToken"
-            Log.i(TAG, "requestUrl:$requestUrl")
             val requestMsg: String = Gson().toJson(textMsgMap)
-            Log.i(TAG, "requestMsg:$requestMsg")
 
             val request = XHttp.post(requestUrl)
 
@@ -154,12 +142,10 @@ class WeworkAgentUtils private constructor() {
                 val proxyPort = setting.proxyPort.toIntOrNull()
                     ?: throw IllegalArgumentException("Invalid proxy port")
 
-                Log.d(TAG, "proxyHost = ${setting.proxyHost}, proxyPort = $proxyPort")
                 request.okproxy(Proxy(setting.proxyType, InetSocketAddress(setting.proxyHost, proxyPort)))
 
                 //代理的鉴权账号密码
                 if (setting.proxyAuthenticator && (!TextUtils.isEmpty(setting.proxyUsername) || !TextUtils.isEmpty(setting.proxyPassword))) {
-                    Log.i(TAG, "proxyUsername = ${setting.proxyUsername}, proxyPassword = ${setting.proxyPassword}")
 
                     if (setting.proxyType == Proxy.Type.HTTP) {
                         request.okproxyAuthenticator { _: Route?, response: Response ->
@@ -184,22 +170,19 @@ class WeworkAgentUtils private constructor() {
                 .retryDelay(SettingUtils.requestDelayTime * 1000) //超时重试的延迟时间
                 .retryIncreaseDelay(SettingUtils.requestDelayTime * 1000) //超时重试叠加延时
                 .timeStamp(true) //url自动追加时间戳，避免缓存
-                .addInterceptor(LoggingInterceptor(logId)) //增加一个log拦截器, 记录请求日志
                 .execute(object : SimpleCallBack<String>() {
 
                     override fun onError(e: ApiException) {
-                        Log.e(TAG, e.detailMessage)
                         val status = 0
-                        SendUtils.updateLogs(logId, status, e.displayMessage)
+                        SendUtils.updateLogs(logId, status, if (status == 2) "" else "Request error")
                         SendUtils.senderLogic(status, msgInfo, rule, senderIndex, msgId)
                     }
 
                     override fun onSuccess(response: String) {
-                        Log.i(TAG, response)
 
                         val resp = Gson().fromJson(response, WeworkAgentResult::class.java)
                         val status = if (resp?.errcode == 0L) 2 else 0
-                        SendUtils.updateLogs(logId, status, response)
+                        SendUtils.updateLogs(logId, status, if (status == 2) "" else "WeCom rejected the request (code: ${resp?.errcode ?: "unknown"})")
                         SendUtils.senderLogic(status, msgInfo, rule, senderIndex, msgId)
                     }
 

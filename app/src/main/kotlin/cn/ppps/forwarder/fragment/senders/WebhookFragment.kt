@@ -26,7 +26,6 @@ import cn.ppps.forwarder.utils.KEY_SENDER_CLONE
 import cn.ppps.forwarder.utils.KEY_SENDER_ID
 import cn.ppps.forwarder.utils.KEY_SENDER_TEST
 import cn.ppps.forwarder.utils.KEY_SENDER_TYPE
-import cn.ppps.forwarder.utils.Log
 import cn.ppps.forwarder.utils.SettingUtils
 import cn.ppps.forwarder.utils.XToastUtils
 import cn.ppps.forwarder.utils.sender.WebhookUtils
@@ -113,8 +112,6 @@ class WebhookFragment : BaseFragment<FragmentSendersWebhookBinding?>(), View.OnC
             override fun onSubscribe(d: Disposable) {}
 
             override fun onError(e: Throwable) {
-                e.printStackTrace()
-                Log.e(TAG, "onError:$e")
             }
 
             override fun onSuccess(sender: Sender) {
@@ -127,7 +124,6 @@ class WebhookFragment : BaseFragment<FragmentSendersWebhookBinding?>(), View.OnC
                 binding!!.etName.setText(sender.name)
                 binding!!.sbEnable.isChecked = sender.status == 1
                 val settingVo = Gson().fromJson(sender.jsonSetting, WebhookSetting::class.java)
-                Log.d(TAG, settingVo.toString())
                 if (settingVo != null) {
                     binding!!.rgMethod.check(settingVo.getMethodCheckId())
                     binding!!.etWebServer.setText(settingVo.webServer)
@@ -187,13 +183,10 @@ class WebhookFragment : BaseFragment<FragmentSendersWebhookBinding?>(), View.OnC
                     Thread {
                         try {
                             val settingVo = checkSetting()
-                            Log.d(TAG, settingVo.toString())
                             val name = binding!!.etName.text.toString().trim().takeIf { it.isNotEmpty() } ?: getString(R.string.test_sender_name)
                             val msgInfo = MsgInfo("sms", getString(R.string.test_phone_num), String.format(getString(R.string.test_sender_sms), name), Date(), getString(R.string.test_sim_info))
                             WebhookUtils.sendMsg(settingVo, msgInfo)
                         } catch (e: Exception) {
-                            e.printStackTrace()
-                            Log.e(TAG, "onClick: $e")
                             LiveEventBus.get(EVENT_TOAST_ERROR, String::class.java).post(e.message.toString())
                         }
                         LiveEventBus.get(KEY_SENDER_TEST, String::class.java).post("finish")
@@ -225,7 +218,6 @@ class WebhookFragment : BaseFragment<FragmentSendersWebhookBinding?>(), View.OnC
                     val settingVo = checkSetting()
                     if (isClone) senderId = 0
                     val senderNew = Sender(senderId, senderType, name, Gson().toJson(settingVo), status)
-                    Log.d(TAG, senderNew.toString())
 
                     viewModel.insertOrUpdate(senderNew)
                     XToastUtils.success(R.string.tipSaveSuccess)
@@ -235,8 +227,6 @@ class WebhookFragment : BaseFragment<FragmentSendersWebhookBinding?>(), View.OnC
             }
         } catch (e: Exception) {
             XToastUtils.error(e.message.toString())
-            e.printStackTrace()
-            Log.e(TAG, "onClick: $e")
         }
     }
 

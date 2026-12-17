@@ -3,6 +3,7 @@ package cn.ppps.forwarder.fragment
 import android.annotation.SuppressLint
 import android.text.InputType
 import android.text.TextUtils
+import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -11,11 +12,10 @@ import android.widget.LinearLayout
 import android.widget.RadioGroup
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView.RecycledViewPool
-import com.alibaba.android.vlayout.VirtualLayoutManager
 import cn.ppps.forwarder.App.Companion.FORWARD_STATUS_MAP
 import cn.ppps.forwarder.R
-import cn.ppps.forwarder.activity.MainActivity
 import cn.ppps.forwarder.adapter.MsgPagingAdapter
 import cn.ppps.forwarder.core.BaseFragment
 import cn.ppps.forwarder.database.entity.LogsDetail
@@ -72,9 +72,8 @@ class LogsFragment : BaseFragment<FragmentLogsBinding?>(), MsgPagingAdapter.OnIt
 
     override fun initTitle(): TitleBar? {
         titleBar = super.initTitle()!!.setImmersive(false)
-        titleBar!!.setLeftImageResource(R.drawable.ic_action_menu)
+        titleBar!!.setLeftVisible(false)
         titleBar!!.setTitle(R.string.menu_logs)
-        titleBar!!.setLeftClickListener { getContainer()?.openMenu() }
         titleBar!!.addAction(object : TitleBar.ImageAction(R.drawable.ic_delete) {
             @SingleClick
             override fun performAction(view: View) {
@@ -84,7 +83,6 @@ class LogsFragment : BaseFragment<FragmentLogsBinding?>(), MsgPagingAdapter.OnIt
                     .negativeText(R.string.lab_no)
                     .onPositive { _: MaterialDialog?, _: DialogAction? ->
                         try {
-                            Log.d(TAG, "deleteAll, currentType:$currentType, currentFilter:$currentFilter")
                             viewModel.setType(currentType).setFilter(currentFilter).deleteAll()
                             reloadData()
                             XToastUtils.success(if (currentFilter.isEmpty()) R.string.delete_type_log_toast else R.string.delete_filter_log_toast)
@@ -105,16 +103,11 @@ class LogsFragment : BaseFragment<FragmentLogsBinding?>(), MsgPagingAdapter.OnIt
         return titleBar
     }
 
-    private fun getContainer(): MainActivity? {
-        return activity as MainActivity?
-    }
-
     /**
      * 初始化控件
      */
     override fun initViews() {
-        val virtualLayoutManager = VirtualLayoutManager(requireContext())
-        binding!!.recyclerView.layoutManager = virtualLayoutManager
+        binding!!.recyclerView.layoutManager = LinearLayoutManager(requireContext())
         val viewPool = RecycledViewPool()
         binding!!.recyclerView.setRecycledViewPool(viewPool)
         viewPool.setMaxRecycledViews(0, 10)
@@ -126,20 +119,20 @@ class LogsFragment : BaseFragment<FragmentLogsBinding?>(), MsgPagingAdapter.OnIt
     override fun initListeners() {
         binding!!.recyclerView.adapter = adapter
 
-        //下拉刷新
         binding!!.refreshLayout.setOnRefreshListener { refreshLayout: RefreshLayout ->
-            //adapter.refresh()
-            lifecycleScope.launch {
-                viewModel.setType(currentType).setFilter(currentFilter).allMsg.collectLatest { adapter.submitData(it) }
-            }
+            adapter.refresh()
             refreshLayout.finishRefresh()
         }
+    }
 
-        binding!!.refreshLayout.autoRefresh()
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.setType(currentType).setFilter(currentFilter).allMsg.collectLatest { adapter.submitData(it) }
+        }
     }
 
     override fun onItemClicked(view: View?, item: MsgAndLogs) {
-        Log.d(TAG, "item: $item")
 
         val detailStr = StringBuilder()
         detailStr.append(getString(R.string.from)).append(item.msg.from).append("\n\n")
@@ -175,7 +168,6 @@ class LogsFragment : BaseFragment<FragmentLogsBinding?>(), MsgPagingAdapter.OnIt
     }
 
     override fun onLogsClicked(view: View?, item: LogsDetail) {
-        Log.d(TAG, "item: $item")
         val ruleStr = StringBuilder()
         ruleStr.append(Rule.getRuleMatch(item.type, item.ruleFiled, item.ruleCheck, item.ruleValue, item.ruleSimSlot)).append(item.senderName)
         val detailStr = StringBuilder()

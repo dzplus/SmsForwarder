@@ -64,7 +64,6 @@ class PgpUtils(
         Transport.send(message)
         Pair(true, "Email sent successfully")
     } catch (e: Exception) {
-        e.printStackTrace()
         Pair(false, "Failed to send email: ${e.message ?: e.toString()}")
     }
 
@@ -76,7 +75,6 @@ class PgpUtils(
         Transport.send(message)
         Pair(true, "Signed email sent successfully")
     } catch (e: Exception) {
-        e.printStackTrace()
         Pair(false, "Failed to send signed email: ${e.message ?: e.toString()}")
     }
 
@@ -88,7 +86,6 @@ class PgpUtils(
         Transport.send(message)
         Pair(true, "Encrypted email sent successfully")
     } catch (e: Exception) {
-        e.printStackTrace()
         Pair(false, "Failed to send encrypted email: ${e.message ?: e.toString()}")
     }
 
@@ -101,7 +98,6 @@ class PgpUtils(
         Transport.send(message)
         Pair(true, "Signed and encrypted email sent successfully")
     } catch (e: Exception) {
-        e.printStackTrace()
         Pair(false, "Failed to send signed+encrypted email: ${e.message ?: e.toString()}")
     }
 

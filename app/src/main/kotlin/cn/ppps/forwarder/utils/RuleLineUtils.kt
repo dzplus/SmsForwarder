@@ -7,32 +7,6 @@ import java.util.*
 
 @Suppress("unused")
 object RuleLineUtils {
-    const val TAG = "RuleLineUtils"
-    private var START_LOG = false
-
-    @Throws(Exception::class)
-    @JvmStatic
-    fun main(args: Array<String>) {
-        val a = """并且 是 手机号 相等 10086
- 或者 是 手机号 结尾 哈哈哈
-  并且 是 短信内容 包含 test
- 或者 是 手机号 结尾 pppscn
-并且 是 手机号 相等 100861
-并且 是 手机号 相等 100861"""
-        val msg = MsgInfo("sms", "10086", "哈哈哈", Date(), "15888888888")
-        logg("check:" + checkRuleLines(msg, a))
-    }
-
-    fun startLog(startLog: Boolean) {
-        START_LOG = startLog
-    }
-
-    private fun logg(msg: String?) {
-        if (START_LOG) {
-            Log.i(TAG, msg!!)
-        }
-    }
-
     @Throws(Exception::class)
     fun checkRuleLines(msg: MsgInfo, ruleLines: String?): Boolean {
         val scanner = Scanner(ruleLines)
@@ -41,7 +15,6 @@ object RuleLineUtils {
         var beforeRuleLine: RuleLine? = null
         while (scanner.hasNextLine()) {
             val line = scanner.nextLine()
-            logg("$lineNum : $line")
             //第一行
             if (lineNum == 0) {
                 //第一行不允许缩进
@@ -70,11 +43,9 @@ object RuleLineUtils {
     fun checkRuleTree(msg: MsgInfo, currentRuleLine: RuleLine?): Boolean {
         //该节点是否命中
         var currentAll = currentRuleLine!!.checkMsg(msg)
-        logg("current:$currentRuleLine checked:$currentAll")
 
         //该节点子结点（如果有的话）是否命中
         if (currentRuleLine.getChildRuleLine() != null) {
-            logg(" child:" + currentRuleLine.getChildRuleLine())
             currentAll = when (currentRuleLine.getChildRuleLine()!!.conjunction) {
                 RuleLine.CONJUNCTION_AND -> currentAll && checkRuleTree(msg, currentRuleLine.getChildRuleLine())
                 RuleLine.CONJUNCTION_OR -> currentAll || checkRuleTree(msg, currentRuleLine.getChildRuleLine())
@@ -84,7 +55,6 @@ object RuleLineUtils {
 
         //该节点下节点（如果有的话）是否命中
         if (currentRuleLine.getNextRuleLine() != null) {
-            logg("next:" + currentRuleLine.getNextRuleLine())
             currentAll = when (currentRuleLine.getNextRuleLine()!!.conjunction) {
                 RuleLine.CONJUNCTION_AND -> currentAll && checkRuleTree(msg, currentRuleLine.getNextRuleLine())
                 RuleLine.CONJUNCTION_OR -> currentAll || checkRuleTree(msg, currentRuleLine.getNextRuleLine())

@@ -1010,67 +1010,6 @@
 
             </LinearLayout>
 
-
-
-            <LinearLayout
-                style="@style/BarStyle.Switch"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/debug_mode"
-                            android:textStyle="bold"
-                            tools:ignore="RelativeOverlap" />
-
-                        <com.xuexiang.xui.widget.button.shadowbutton.RippleShadowShadowButton
-                            android:id="@+id/btn_export_log"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="5dp"
-                            android:gravity="center"
-                            android:padding="3dp"
-                            android:text="@string/export"
-                            android:textColor="@color/white"
-                            android:textSize="@dimen/text_size_mini"
-                            app:sb_color_unpressed="@color/colorPrimary"
-                            app:sb_ripple_color="@color/white"
-                            app:sb_ripple_duration="500"
-                            app:sb_shape_type="rectangle"
-                            tools:ignore="PrivateResource,SmallSp" />
-
-                    </LinearLayout>
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/debug_mode_tips"
-                        android:textSize="@dimen/text_size_mini"
-                        tools:ignore="SmallSp" />
-
-                </LinearLayout>
-
-                <com.xuexiang.xui.widget.button.switchbutton.SwitchButton
-                    android:id="@+id/sb_debug_mode"
-                    style="@style/SwitchButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" />
-
-            </LinearLayout>
-
             <LinearLayout
                 style="@style/BarStyle"
                 android:layout_width="match_parent"
@@ -1130,6 +1069,28 @@
                         android:text="@string/english" />
 
                 </RadioGroup>
+
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/BarStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_help"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/menu_help" />
+
+                <Button
+                    android:id="@+id/btn_about"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/menu_about" />
 
             </LinearLayout>
 

@@ -129,11 +129,6 @@
             </com.xuexiang.xui.widget.textview.supertextview.SuperTextView>
 
             <com.xuexiang.xui.widget.textview.supertextview.SuperTextView
-                android:id="@+id/menu_donation"
-                style="@style/InfoItem.About"
-                app:sLeftTextString="@string/about_item_donation_link" />
-
-            <com.xuexiang.xui.widget.textview.supertextview.SuperTextView
                 android:id="@+id/menu_user_protocol"
                 style="@style/InfoItem.About"
                 app:sLeftTextString="@string/title_user_protocol" />

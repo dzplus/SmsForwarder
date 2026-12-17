@@ -1,17 +1,14 @@
 package cn.ppps.forwarder.utils.sender
 
 import cn.ppps.forwarder.App
-import cn.ppps.forwarder.R
 import cn.ppps.forwarder.database.entity.Rule
 import cn.ppps.forwarder.entity.MsgInfo
 import cn.ppps.forwarder.entity.setting.EmailSetting
 import cn.ppps.forwarder.utils.Base64
-import cn.ppps.forwarder.utils.Log
 import cn.ppps.forwarder.utils.SendUtils
 import cn.ppps.forwarder.utils.SettingUtils
 import cn.ppps.forwarder.utils.mail.EmailSender
 import cn.ppps.forwarder.utils.mail.OpenKeychainHelper
-import com.xuexiang.xutil.resource.ResUtils.getString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -189,8 +186,6 @@ class EmailUtils {
                                     }
                                 }
                             } catch (e: Exception) {
-                                e.printStackTrace()
-                                Log.w(TAG, "Failed to load keystore: ${e.message}")
                             }
                         }
 
@@ -198,11 +193,11 @@ class EmailUtils {
                         val listener = object : EmailSender.EmailTaskListener {
                             override fun onEmailSent(success: Boolean, message: String) {
                                 if (success) {
-                                    SendUtils.updateLogs(logId, 2, getString(R.string.request_succeeded) + ": " + message)
+                                    SendUtils.updateLogs(logId, 2, "")
                                     SendUtils.senderLogic(2, msgInfo, rule, senderIndex, msgId)
                                 } else {
                                     val status = 0
-                                    SendUtils.updateLogs(logId, status, message)
+                                    SendUtils.updateLogs(logId, status, "Mail server did not accept delivery")
                                     SendUtils.senderLogic(status, msgInfo, rule, senderIndex, msgId)
                                 }
                             }
@@ -227,7 +222,6 @@ class EmailUtils {
                                 build(innerListener).sendEmail()
                                 if (success || attempt >= retryTimes) break
                                 attempt++
-                                Log.w(TAG, "发送邮件失败，准备第 $attempt/$retryTimes 次重试，延迟 ${delayTime}s，原因：$resultMessage")
                                 if (delayTime > 0) delay(delayTime * 1000L)
                             }
                             listener.onEmailSent(success, resultMessage)
@@ -292,7 +286,6 @@ class EmailUtils {
                                                 recipientPGPPublicKeyRing = recipientPGPSecretKeyRing?.let { PGPainless.extractCertificate(it) }
                                                 if (recipientPGPPublicKeyRing != null) {
                                                     val keyInfo = KeyRingInfo(recipientPGPPublicKeyRing)
-                                                    Log.d(TAG, "Recipient key info: $keyInfo")
                                                 }
                                             }
                                         }
@@ -317,7 +310,6 @@ class EmailUtils {
                                                 recipientPGPPublicKeyRing = PGPainless.readKeyRing().publicKeyRing(keystoreStream)
                                                 if (recipientPGPPublicKeyRing != null) {
                                                     val keyInfo = KeyRingInfo(recipientPGPPublicKeyRing)
-                                                    Log.d(TAG, "Recipient key info: $keyInfo")
                                                 }
                                             }
                                         }
@@ -328,8 +320,6 @@ class EmailUtils {
                                     }
                                 }
                             } catch (e: Exception) {
-                                e.printStackTrace()
-                                Log.w(TAG, "Failed to load recipient($email) keystore($cert): ${e.message}")
                                 //无法加载证书时，发送明文邮件
                                 recipientsWithoutCert.add(email)
                             }
@@ -388,10 +378,8 @@ class EmailUtils {
                         }
 
                     } catch (e: Exception) {
-                        e.printStackTrace()
-                        Log.e(TAG, e.message.toString())
                         val status = 0
-                        SendUtils.updateLogs(logId, status, e.message.toString())
+                        SendUtils.updateLogs(logId, status, e.javaClass.simpleName)
                         SendUtils.senderLogic(status, msgInfo, rule, senderIndex, msgId)
                     }
                 }

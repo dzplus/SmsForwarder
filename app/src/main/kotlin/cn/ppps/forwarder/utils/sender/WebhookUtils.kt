@@ -7,11 +7,9 @@ import cn.ppps.forwarder.database.entity.Rule
 import cn.ppps.forwarder.entity.MsgInfo
 import cn.ppps.forwarder.entity.setting.WebhookSetting
 import cn.ppps.forwarder.utils.AppUtils
-import cn.ppps.forwarder.utils.Log
 import cn.ppps.forwarder.utils.SendUtils
 import cn.ppps.forwarder.utils.SettingUtils
 import cn.ppps.forwarder.utils.interceptor.BasicAuthInterceptor
-import cn.ppps.forwarder.utils.interceptor.LoggingInterceptor
 import cn.ppps.forwarder.utils.interceptor.NoContentInterceptor
 import com.google.gson.Gson
 import com.xuexiang.xhttp2.XHttp
@@ -54,7 +52,6 @@ class WebhookUtils {
             }
 
             var requestUrl: String = setting.webServer //推送地址
-            Log.i(TAG, "requestUrl:$requestUrl")
 
             val timestamp = System.currentTimeMillis()
             val orgContent: String = msgInfo.content
@@ -85,10 +82,8 @@ class WebhookUtils {
             val regex = "^(https?://)([^:]+):([^@]+)@(.+)"
             val matches = Regex(regex, RegexOption.IGNORE_CASE).findAll(requestUrl).toList()
                 .flatMap(MatchResult::groupValues)
-            Log.i(TAG, "matches = $matches")
             if (matches.isNotEmpty()) {
                 requestUrl = matches[1] + matches[4]
-                Log.i(TAG, "requestUrl:$requestUrl")
             }
 
             //通过`Content-Type=applicaton/json`指定请求体为`json`格式
@@ -119,7 +114,6 @@ class WebhookUtils {
                     requestUrl += "&timestamp=$timestamp"
                     requestUrl += "&sign=$sign"
                 }
-                Log.d(TAG, "method = GET, Url = $requestUrl")
                 XHttp.get(requestUrl).keepJson(true)
             } else if (setting.method == "GET" && !TextUtils.isEmpty(webParams)) {
                 webParams = msgInfo.replaceTemplate(webParams, "", "URLEncoder", rule?.title ?: "")
@@ -145,7 +139,6 @@ class WebhookUtils {
                 } else {
                     (if (requestUrl.contains("?")) "&" else "?") + webParams
                 }
-                Log.d(TAG, "method = GET, Url = $requestUrl")
                 XHttp.get(requestUrl).keepJson(true)
             } else if (webParams.isNotEmpty() && (isJson || isText || webParams.startsWith("{"))) {
                 webParams = msgInfo.replaceTemplate(webParams, "", "Gson", rule?.title ?: "")
@@ -163,7 +156,6 @@ class WebhookUtils {
                     }
                     .replace("[timestamp]", timestamp.toString())
                     .replace("[sign]", sign)
-                Log.d(TAG, "method = ${setting.method}, Url = $requestUrl, bodyMsg = $bodyMsg")
                 if (isText) {
                     when (setting.method) {
                         "PUT" -> XHttp.put(requestUrl).keepJson(true).upString(bodyMsg, mediaType)
@@ -182,7 +174,6 @@ class WebhookUtils {
                     webParams = "from=[from]&content=[content]&timestamp=[timestamp]"
                     if (!TextUtils.isEmpty(sign)) webParams += "&sign=[sign]"
                 }
-                Log.d(TAG, "method = ${setting.method}, Url = $requestUrl")
                 val postRequest = when (setting.method) {
                     "PUT" -> XHttp.put(requestUrl).keepJson(true)
                     "PATCH" -> XHttp.patch(requestUrl).keepJson(true)
@@ -233,13 +224,11 @@ class WebhookUtils {
                 val proxyPort = setting.proxyPort.toIntOrNull()
                     ?: throw IllegalArgumentException("Invalid proxy port")
 
-                Log.d(TAG, "proxyHost = ${setting.proxyHost}, proxyPort = $proxyPort")
                 request.okproxy(Proxy(setting.proxyType, InetSocketAddress(setting.proxyHost, proxyPort)))
 
                 //代理的鉴权账号密码
                 if (setting.proxyAuthenticator && (!TextUtils.isEmpty(setting.proxyUsername) || !TextUtils.isEmpty(setting.proxyPassword))
                 ) {
-                    Log.i(TAG, "proxyUsername = ${setting.proxyUsername}, proxyPassword = ${setting.proxyPassword}")
 
                     if (setting.proxyType == Proxy.Type.HTTP) {
                         request.okproxyAuthenticator { _: Route?, response: Response ->
@@ -264,22 +253,18 @@ class WebhookUtils {
                 .retryDelay(SettingUtils.requestDelayTime * 1000) //超时重试的延迟时间
                 .retryIncreaseDelay(SettingUtils.requestDelayTime * 1000) //超时重试叠加延时
                 .timeStamp(true) //url自动追加时间戳，避免缓存
-                .addInterceptor(LoggingInterceptor(logId)) //增加一个log拦截器, 记录请求日志
                 .addInterceptor(NoContentInterceptor(logId)) //拦截 HTTP 204 响应
                 .execute(object : SimpleCallBack<String>() {
 
                     override fun onError(e: ApiException) {
-                        //e.printStackTrace()
-                        Log.e(TAG, e.detailMessage)
                         val status = if (setting.response.isNotEmpty() && e.detailMessage.contains(setting.response)) 2 else 0
-                        SendUtils.updateLogs(logId, status, e.displayMessage)
+                        SendUtils.updateLogs(logId, status, if (status == 2) "" else "Request error")
                         SendUtils.senderLogic(status, msgInfo, rule, senderIndex, msgId)
                     }
 
                     override fun onSuccess(response: String) {
-                        Log.i(TAG, response)
                         val status = if (setting.response.isNotEmpty() && !response.contains(setting.response)) 0 else 2
-                        SendUtils.updateLogs(logId, status, response)
+                        SendUtils.updateLogs(logId, status, if (status == 2) "" else "Response did not match")
                         SendUtils.senderLogic(status, msgInfo, rule, senderIndex, msgId)
                     }
 

@@ -45,10 +45,6 @@ import io.reactivex.disposables.Disposable
 import io.reactivex.schedulers.Schedulers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import java.io.BufferedWriter
-import java.io.File
-import java.io.FileWriter
-import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -92,11 +88,6 @@ class App : Application(), CactusCallback, Configuration.Provider by Core {
         var UserAppList: MutableList<AppInfo> = mutableListOf()
         var SystemAppList: MutableList<AppInfo> = mutableListOf()
 
-        /**
-         * @return 当前app是否是调试开发模式
-         */
-        var isDebug: Boolean = BuildConfig.DEBUG
-
         //Cactus相关
         val mEndDate = MutableLiveData<String>() //结束时间
         val mLastTimer = MutableLiveData<String>() //上次存活时间
@@ -120,27 +111,6 @@ class App : Application(), CactusCallback, Configuration.Provider by Core {
 
     override fun onCreate() {
         super.onCreate()
-
-        // 设置全局异常捕获
-        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            throwable.printStackTrace()
-            try {
-                val logPath = this.cacheDir.absolutePath + "/logs"
-                val logDir = File(logPath)
-                if (!logDir.exists()) logDir.mkdirs()
-                val dateFormat = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
-                val currentDateTime = dateFormat.format(Date())
-                val logFile = File(logPath, "crash_$currentDateTime.txt")
-                BufferedWriter(FileWriter(logFile, true)).use { writer ->
-                    writer.append("$throwable\n")
-                }
-            } catch (ex: IOException) {
-                ex.printStackTrace()
-            }
-            //使用默认的处理方式让APP停止运行
-            defaultHandler?.uncaughtException(thread, throwable)
-        }
 
         try {
             context = applicationContext
@@ -207,8 +177,7 @@ class App : Application(), CactusCallback, Configuration.Provider by Core {
             }
 
         } catch (e: Exception) {
-            e.printStackTrace()
-            Log.e(TAG, "onCreate: $e")
+            Log.e(TAG, "App initialization failed", e)
         }
     }
 
@@ -221,9 +190,6 @@ class App : Application(), CactusCallback, Configuration.Provider by Core {
         SharedPreference.init(applicationContext)
         // X系列基础库初始化
         XBasicLibInit.init(this)
-        // 初始化日志打印
-        isDebug = SettingUtils.enableDebugMode
-        Log.init(applicationContext)
         // 转发历史工具类初始化
         HistoryUtils.init(applicationContext)
         // 初始化语种切换框架

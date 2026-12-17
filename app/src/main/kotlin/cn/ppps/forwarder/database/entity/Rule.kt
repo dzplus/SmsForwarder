@@ -33,7 +33,6 @@ import cn.ppps.forwarder.utils.FILED_PACKAGE_NAME
 import cn.ppps.forwarder.utils.FILED_PHONE_NUM
 import cn.ppps.forwarder.utils.FILED_TRANSPOND_ALL
 import cn.ppps.forwarder.utils.FILED_UID
-import cn.ppps.forwarder.utils.Log
 import cn.ppps.forwarder.utils.RuleLineUtils
 import cn.ppps.forwarder.utils.SENDER_LOGIC_UNTIL_FAIL
 import cn.ppps.forwarder.utils.SENDER_LOGIC_UNTIL_SUCCESS
@@ -86,7 +85,6 @@ data class Rule(
 ) : Parcelable {
 
     companion object {
-        val TAG: String = Rule::class.java.simpleName
 
         fun getRuleMatch(type: String?, filed: String?, check: String?, value: String?, simSlot: String?, senderList: List<Sender>? = null): String {
             val blank = if (App.isNeedSpaceBetweenWords) " " else ""
@@ -237,7 +235,6 @@ data class Rule(
                 else -> {}
             }
         }
-        Log.i(TAG, "rule:$this checkMsg:$msg checked:$mixChecked")
         return mixChecked
     }
 
@@ -258,7 +255,6 @@ data class Rule(
                     val matcher = pattern.matcher(msgValue)
                     matcher.find()
                 } catch (e: PatternSyntaxException) {
-                    Log.i(TAG, "PatternSyntaxException: ${e.description}, Index: ${e.index}, Message: ${e.message}, Pattern: ${e.pattern}")
                     false
                 }
 
@@ -284,7 +280,6 @@ data class Rule(
             evaluateCondition(value)
         }
 
-        Log.i(TAG, "checkValue $msgValue $check $value checked:$checked")
         return checked
     }
 

@@ -9,7 +9,6 @@ import cn.ppps.forwarder.database.entity.Rule
 import cn.ppps.forwarder.entity.MsgInfo
 import cn.ppps.forwarder.entity.setting.SocketSetting
 import cn.ppps.forwarder.utils.AppUtils
-import cn.ppps.forwarder.utils.Log
 import cn.ppps.forwarder.utils.SendUtils
 import cn.ppps.forwarder.utils.SettingUtils
 import com.google.gson.Gson
@@ -116,11 +115,11 @@ class SocketUtils {
                     val response = if (setting.response.isEmpty()) "" else input.readLine() ?: ""
                     val status = if (setting.response.isEmpty() || response.contains(setting.response)) 2 else 0
 
-                    SendUtils.updateLogs(logId, status, response)
+                    SendUtils.updateLogs(logId, status, if (status == 2) "" else "Response did not match")
                     SendUtils.senderLogic(status, msgInfo, rule, senderIndex, msgId)
                 }
             } catch (e: Exception) {
-                SendUtils.updateLogs(logId, 0, e.message ?: "")
+                SendUtils.updateLogs(logId, 0, e.javaClass.simpleName)
                 SendUtils.senderLogic(0, msgInfo, rule, senderIndex, msgId)
             }
         }
@@ -154,7 +153,6 @@ class SocketUtils {
             repeat(retry) { index ->
                 try {
                     socket.send(packet)
-                    Log.d(TAG, "UDP send ${index + 1}/$retry")
 
                     val buf = ByteArray(1024)
                     val ackPacket = java.net.DatagramPacket(buf, buf.size)
@@ -166,19 +164,15 @@ class SocketUtils {
                         ackPacket.length,
                         Charset.forName(setting.inCharset)
                     )
-                    Log.d(TAG, "UDP received ACK from ${ackPacket.address}:${ackPacket.port}")
-                    Log.d(TAG, "UDP ACK data: $response")
 
                     val status = if (setting.response.isEmpty() || response.contains(setting.response)) 2 else 0
 
-                    SendUtils.updateLogs(logId, status, response)
+                    SendUtils.updateLogs(logId, status, if (status == 2) "" else "Response did not match")
                     SendUtils.senderLogic(status, msgInfo, rule, senderIndex, msgId)
                     socket.close()
                     return@withContext
                 } catch (e: java.net.SocketTimeoutException) {
-                    Log.w(TAG, "UDP ACK timeout, retry...: ${e.message}")
                 } catch (e: Exception) {
-                    Log.e(TAG, "UDP error: ${e.message}")
                 }
             }
 
@@ -268,11 +262,11 @@ class SocketUtils {
                     mqttClient.connect(options)
                 }
 
-                SendUtils.updateLogs(logId, result.first, result.second)
+                SendUtils.updateLogs(logId, result.first, if (result.first == 2) "" else "MQTT failed or response did not match")
                 SendUtils.senderLogic(result.first, msgInfo, rule, senderIndex, msgId)
 
             } catch (e: Exception) {
-                SendUtils.updateLogs(logId, 0, e.message ?: "")
+                SendUtils.updateLogs(logId, 0, e.javaClass.simpleName)
                 SendUtils.senderLogic(0, msgInfo, rule, senderIndex, msgId)
 
             } finally {

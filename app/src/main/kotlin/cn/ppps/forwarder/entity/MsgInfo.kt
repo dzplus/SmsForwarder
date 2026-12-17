@@ -5,7 +5,6 @@ import android.text.TextUtils
 import cn.ppps.forwarder.App.Companion.CALL_TYPE_MAP
 import cn.ppps.forwarder.R
 import cn.ppps.forwarder.utils.AppUtils
-import cn.ppps.forwarder.utils.Log
 import cn.ppps.forwarder.utils.SettingUtils.Companion.enableSmsTemplate
 import cn.ppps.forwarder.utils.SettingUtils.Companion.extraDeviceMark
 import cn.ppps.forwarder.utils.SettingUtils.Companion.smsTemplate
@@ -130,7 +129,6 @@ data class MsgInfo(
             }
             newContent
         } catch (e: Exception) {
-            Log.e("RegexReplace", "Failed to get the receiving phone number:" + e.message)
             this
         }
     }
@@ -148,18 +146,15 @@ data class MsgInfo(
         val tagRegex = "\\{\\{${tagName}###(.+?)===(.*?)\\}\\}".toRegex()
         tagRegex.findAll(result).forEach {
             try {
-                Log.d("MsgInfo", "tagRegex: ${it.value}, ${it.groupValues}")
                 val regex = it.groupValues[1]
                 val replacement = it.groupValues[2]
                 val temp = info.replace(regex.toRegex(), replacement)
-                Log.d("MsgInfo", "tagRegex: regex=$regex, replacement=$replacement, temp=$temp")
                 result = when (encoderName) {
                     "Gson" -> this.replace(it.value, toJsonStr(temp), ignoreCase)
                     "URLEncoder" -> this.replace(it.value, URLEncoder.encode(temp, "UTF-8"), ignoreCase)
                     else -> this.replace(it.value, temp, ignoreCase)
                 }
             } catch (e: Exception) {
-                Log.e("MsgInfo", "Failed to replace tagRegex: ${e.message}")
             }
         }
 

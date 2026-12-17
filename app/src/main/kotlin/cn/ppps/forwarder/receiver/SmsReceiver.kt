@@ -48,14 +48,12 @@ class SmsReceiver : BroadcastReceiver() {
                 }
 
                 from = intent.getStringExtra("address") ?: ""
-                Log.d(TAG, "from = $from, msg = $msg")
             } else {
                 for (smsMessage in Telephony.Sms.Intents.getMessagesFromIntent(intent)) {
                     from = smsMessage.displayOriginatingAddress
                     msg += smsMessage.messageBody
                 }
             }
-            Log.d(TAG, "from = $from, msg = $msg")
 
             //短信指令
             if (!SettingUtils.enableSms) return
@@ -64,7 +62,6 @@ class SmsReceiver : BroadcastReceiver() {
             val slot = intent.extras?.getInt("slot") ?: -1
             val simId = intent.extras?.getInt("simId") ?: slot
             val subscription = intent.extras?.getInt("subscription") ?: simId
-            Log.d(TAG, "slot = $slot, simId = $simId, subscription = $subscription")
 
             //卡槽id：-1=获取失败、0=卡槽1、1=卡槽2
             var simSlot = -1
@@ -76,7 +73,6 @@ class SmsReceiver : BroadcastReceiver() {
                 if (App.SimInfoList.isEmpty()) {
                     App.SimInfoList = PhoneUtils.getSimMultiInfo()
                 }
-                Log.d(TAG, "SimInfoList = " + App.SimInfoList.toString())
 
                 if (App.SimInfoList.isNotEmpty()) {
                     for (simInfo in App.SimInfoList.values) {
@@ -96,7 +92,6 @@ class SmsReceiver : BroadcastReceiver() {
             }
 
             val msgInfo = MsgInfo("sms", from, msg, Date(), simInfo, simSlot, subscription)
-            Log.d(TAG, "msgInfo = $msgInfo")
 
             val request = OneTimeWorkRequestBuilder<SendWorker>().setInputData(
                 workDataOf(
@@ -106,7 +101,6 @@ class SmsReceiver : BroadcastReceiver() {
             WorkManager.getInstance(context).enqueue(request)
 
         } catch (e: Exception) {
-            Log.e(TAG, "Parsing SMS failed: " + e.message.toString())
         }
     }
 
@@ -138,7 +132,6 @@ class SmsReceiver : BroadcastReceiver() {
                         val text = part.javaClass.getMethod("getData").invoke(part) as? String
                         // 处理文本信息
                         if (text != null) {
-                            Log.d(TAG, "Text: $text")
                             msg += text
                         }
                     }
@@ -158,8 +151,6 @@ class SmsReceiver : BroadcastReceiver() {
             }
 
         } catch (e: Exception) {
-            e.printStackTrace()
-            Log.e(TAG, "handleMmsData: $e")
         }
     }
 

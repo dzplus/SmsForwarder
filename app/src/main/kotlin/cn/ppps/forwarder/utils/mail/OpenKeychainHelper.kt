@@ -105,7 +105,7 @@ class OpenKeychainHelper(private val context: Context) {
         }
         val result = executeApi(data, input, output)
         when (result.getIntExtra(OpenPgpApi.RESULT_CODE, OpenPgpApi.RESULT_CODE_ERROR)) {
-            OpenPgpApi.RESULT_CODE_SUCCESS -> Log.d(TAG, "OpenKeychain encrypt success, recipients=${recipientEmails.joinToString()}")
+            OpenPgpApi.RESULT_CODE_SUCCESS -> Log.d(TAG, "OpenKeychain encrypt success")
 
             OpenPgpApi.RESULT_CODE_USER_INTERACTION_REQUIRED -> {
                 //后台无法弹出授权界面：提示用户去发送通道编辑页重新保存以完成授权

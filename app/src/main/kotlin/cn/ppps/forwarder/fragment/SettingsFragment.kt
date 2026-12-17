@@ -77,9 +77,8 @@ class SettingsFragment : BaseFragment<FragmentSettingsBinding?>(), View.OnClickL
 
     override fun initTitle(): TitleBar? {
         titleBar = super.initTitle()!!.setImmersive(false)
-        titleBar!!.setLeftImageResource(R.drawable.ic_action_menu)
+        titleBar!!.setLeftVisible(false)
         titleBar!!.setTitle(R.string.menu_settings)
-        titleBar!!.setLeftClickListener { getContainer()?.openMenu() }
         titleBar!!.addAction(object : TitleBar.ImageAction(R.drawable.ic_restore) {
             @SingleClick
             override fun performAction(view: View) {
@@ -89,10 +88,6 @@ class SettingsFragment : BaseFragment<FragmentSettingsBinding?>(), View.OnClickL
             }
         })
         return titleBar
-    }
-
-    private fun getContainer(): MainActivity? {
-        return activity as MainActivity?
     }
 
     @SuppressLint("NewApi", "SetTextI18n")
@@ -146,7 +141,6 @@ class SettingsFragment : BaseFragment<FragmentSettingsBinding?>(), View.OnClickL
         //自定义模板
         editSmsTemplate(binding!!.etSmsTemplate)
         //调试模式
-        switchDebugMode(binding!!.sbDebugMode)
         //多语言设置
         switchLanguage(binding!!.rgMainLanguages)
 
@@ -154,11 +148,16 @@ class SettingsFragment : BaseFragment<FragmentSettingsBinding?>(), View.OnClickL
     }
 
     override fun initListeners() {
+        binding!!.btnHelp.setOnClickListener {
+            CommonUtils.openInBrowser(requireContext(), getString(R.string.url_help))
+        }
+        binding!!.btnAbout.setOnClickListener {
+            openNewPage(AboutFragment::class.java)
+        }
         binding!!.btnSilentPeriod.setOnClickListener(this)
         binding!!.btnExtraDeviceMark.setOnClickListener(this)
         binding!!.btnExtraSim1.setOnClickListener(this)
         binding!!.btnExtraSim2.setOnClickListener(this)
-        binding!!.btnExportLog.visibility = View.GONE
     }
 
     @SuppressLint("SetTextI18n")
@@ -193,7 +192,7 @@ class SettingsFragment : BaseFragment<FragmentSettingsBinding?>(), View.OnClickL
                     )
                     return
                 }
-                Log.d(TAG, App.SimInfoList.toString())
+
                 if (!App.SimInfoList.containsKey(0)) {
                     XToastUtils.error(
                         String.format(
@@ -217,7 +216,7 @@ class SettingsFragment : BaseFragment<FragmentSettingsBinding?>(), View.OnClickL
                     )
                     return
                 }
-                Log.d(TAG, App.SimInfoList.toString())
+
                 if (!App.SimInfoList.containsKey(1)) {
                     XToastUtils.error(
                         String.format(
@@ -537,14 +536,6 @@ class SettingsFragment : BaseFragment<FragmentSettingsBinding?>(), View.OnClickL
     }
 
     //调试模式
-    private fun switchDebugMode(@SuppressLint("UseSwitchCompatOrMaterialCode") switchDebugMode: SwitchButton) {
-        switchDebugMode.isChecked = SettingUtils.enableDebugMode
-        switchDebugMode.setOnCheckedChangeListener { _: CompoundButton?, isChecked: Boolean ->
-            SettingUtils.enableDebugMode = isChecked
-            App.isDebug = isChecked
-        }
-    }
-
     //多语言设置
     private fun switchLanguage(rgMainLanguages: RadioGroup) {
         val context = App.context

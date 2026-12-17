@@ -892,8 +892,6 @@
     <string name="enabling_pure_client_mode">Do you want to quit the app immediately and start it manually to take effect in pure client mode?</string>
     <string name="pure_task_mode">Directly To Task</string>
     <string name="pure_task_mode_tips">When starting, it will directly enter the task center</string>
-    <string name="debug_mode">Enable debug mode</string>
-    <string name="debug_mode_tips">Save Log.* to file for troubleshooting; export to download directory.</string>
     <string name="optional_components">Opt.:</string>
     <string name="enable_cactus">Enable Cactus Keep Alive</string>
     <string name="enable_cactus_tips">Dual foreground service/JobScheduler/WorkManager/1px/silent music</string>

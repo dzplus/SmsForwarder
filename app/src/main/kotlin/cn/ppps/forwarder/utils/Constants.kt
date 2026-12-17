@@ -3,6 +3,7 @@ package cn.ppps.forwarder.utils
 object Worker {
     const val SEND_MSG_INFO = "send_msg_info"
     const val UPDATE_LOGS = "update_logs"
+    const val UPDATE_LOGS_SUMMARY_ONLY = "summaryOnly"
     const val RULE = "rule"
     const val SENDER_INDEX = "sender_index"
     const val MSG_ID = "msg_id"
@@ -86,7 +87,6 @@ const val SP_SMS_TEMPLATE = "sms_template"
 
 const val SP_PURE_CLIENT_MODE = "enable_pure_client_mode"
 const val SP_PURE_TASK_MODE = "enable_pure_task_mode"
-const val SP_DEBUG_MODE = "enable_debug_mode"
 
 //const val SP_IS_FLOW_SYSTEM_LANGUAGE = "is_flow_system_language"
 const val SP_LOCATION = "enable_location"

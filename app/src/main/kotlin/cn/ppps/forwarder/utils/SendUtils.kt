@@ -38,7 +38,6 @@ object SendUtils {
     fun rematchSendMsg(item: MsgAndLogs) {
         if (item.msg.type != "sms") return
         val msgInfo = MsgInfo(item.msg.type, item.msg.from, item.msg.content, item.msg.time, item.msg.simInfo, item.msg.simSlot, item.msg.subId)
-        Log.d(TAG, "msgInfo = $msgInfo")
 
         val request = OneTimeWorkRequestBuilder<SendWorker>().setInputData(
             workDataOf(
@@ -53,12 +52,10 @@ object SendUtils {
         val item = Core.logs.getOne(logId)
         if (item.msg.type != "sms") return
         val msgInfo = MsgInfo(item.msg.type, item.msg.from, item.msg.content, item.msg.time, item.msg.simInfo, item.msg.simSlot, item.msg.subId)
-        Log.d(TAG, "msgInfo = $msgInfo")
 
         var senderIndex = -1
         for (sender in item.rule.senderList) {
             if (item.logs.senderId == sender.id) {
-                Log.d(TAG, "sender = $sender")
                 senderIndex = item.rule.senderList.indexOf(sender)
                 break
             }
@@ -77,7 +74,6 @@ object SendUtils {
         try {
             val sender = rule.senderList[senderIndex]
             if (sender.status != 1) {
-                Log.d(TAG, "sender = $sender is disabled")
                 updateLogs(logId, 0, getString(R.string.sender_disabled))
                 senderLogic(0, msgInfo, rule, senderIndex, msgId)
                 return
@@ -85,7 +81,6 @@ object SendUtils {
 
             //免打扰(禁用转发)：日期段 与 时间段 为「与」关系，且至少配置一项才生效
             //未配置星期视为「不限星期」，未配置时段视为「不限时段」，二者都命中才拦截
-            Log.d(TAG, "silentDayOfWeek = ${rule.silentDayOfWeek}, silentPeriodStart = ${rule.silentPeriodStart}, silentPeriodEnd = ${rule.silentPeriodEnd}")
             val silentDayOfWeek = rule.silentDayOfWeek.split(",").mapNotNull { it.trim().toIntOrNull() }
             val dayConfigured = silentDayOfWeek.isNotEmpty()
             val periodConfigured = rule.silentPeriodStart != rule.silentPeriodEnd
@@ -137,9 +132,7 @@ object SendUtils {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
-            Log.e(TAG, "sendMsgSender: ${e.message}")
-            updateLogs(logId, 0, e.message.toString())
+            updateLogs(logId, 0, e.javaClass.simpleName)
             senderLogic(0, msgInfo, rule, senderIndex, msgId)
         }
     }
@@ -166,22 +159,25 @@ object SendUtils {
     fun updateLogs(logId: Long?, status: Int, response: String) {
 
         //自动任务的不需要吐司或者更新日志
-        if (logId == -1L) return
+        if (logId == -1L || status < 0) return
 
         //测试的没有记录ID，这里取巧了
         if (logId == null || logId == 0L) {
             if (status == 2) {
                 LiveEventBus.get(EVENT_TOAST_SUCCESS, String::class.java).post(getString(R.string.request_succeeded))
             } else if (status == 0) {
-                LiveEventBus.get(EVENT_TOAST_ERROR, String::class.java).post(getString(R.string.request_failed) + response)
+                LiveEventBus.get(EVENT_TOAST_ERROR, String::class.java).post(if (response.isBlank()) getString(R.string.request_failed).trimEnd('：', ':', ' ') else String.format(getString(R.string.request_failed_tips), response))
             }
             return
         }
 
-        val sendResponse = SendResponse(logId, status, response)
+        val detail = if (response.isNotBlank()) response else
+            getString(if (status == 2) R.string.request_succeeded else R.string.request_failed).trimEnd('：', ':', ' ')
+        val sendResponse = SendResponse(logId, status, detail)
         val request = OneTimeWorkRequestBuilder<UpdateLogsWorker>().setInputData(
             workDataOf(
-                Worker.UPDATE_LOGS to Gson().toJson(sendResponse)
+                Worker.UPDATE_LOGS to Gson().toJson(sendResponse),
+                Worker.UPDATE_LOGS_SUMMARY_ONLY to true
             )
         ).build()
         WorkManager.getInstance(XUtil.getContext()).enqueue(request)

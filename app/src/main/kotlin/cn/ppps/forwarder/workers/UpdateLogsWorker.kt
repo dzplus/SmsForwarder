@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.google.gson.Gson
+import cn.ppps.forwarder.R
 import cn.ppps.forwarder.core.Core
 import cn.ppps.forwarder.entity.result.SendResponse
 import cn.ppps.forwarder.utils.Log
@@ -19,24 +20,24 @@ class UpdateLogsWorker(context: Context, params: WorkerParameters) : CoroutineWo
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
             val sendResponseJson = inputData.getString(Worker.UPDATE_LOGS)
-            Log.d("UpdateLogsWorker", "UpdateLogsWorker sendResponseJson: $sendResponseJson")
             val sendResponse = Gson().fromJson(sendResponseJson, SendResponse::class.java)
             if (sendResponse.logId == 0L) {
                 Log.e("UpdateLogsWorker", "UpdateLogsWorker error: logId is 0")
                 return@withContext Result.failure()
             }
+            // Work queued by older versions can contain raw traces. Keep its final status only.
             if (sendResponse.status >= 0) {
-                val response = sendResponse.response + "\nAt " + DateUtils.getNowString(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()))
-                Thread.sleep(100) //让status=-1的日志先更新
-                Core.logs.updateStatus(sendResponse.logId, sendResponse.status, response)
-            } else {
-                Core.logs.updateResponse(sendResponse.logId, sendResponse.response)
+                val detail = if (inputData.getBoolean(Worker.UPDATE_LOGS_SUMMARY_ONLY, false)) {
+                    sendResponse.response
+                } else {
+                    applicationContext.getString(if (sendResponse.status == 2) R.string.request_succeeded else R.string.request_failed)
+                }
+                val time = DateUtils.getNowString(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()))
+                Core.logs.updateStatus(sendResponse.logId, sendResponse.status, "$detail\nAt $time")
             }
 
             return@withContext Result.success()
         } catch (e: Exception) {
-            e.printStackTrace()
-            Log.e("UpdateLogsWorker", "UpdateLogsWorker error: ${e.message}")
             return@withContext Result.failure()
         }
     }

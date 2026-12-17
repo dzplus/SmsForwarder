@@ -2,7 +2,6 @@ package cn.ppps.forwarder.utils.mail
 
 import android.text.Html
 import android.text.Spanned
-import cn.ppps.forwarder.utils.Log
 import com.sun.mail.util.MailSSLSocketFactory
 import jakarta.mail.Authenticator
 import jakarta.mail.PasswordAuthentication
@@ -107,7 +106,6 @@ class EmailSender(
                     )
                     val isEncrypt: Boolean = recipientX509Cert != null
                     val isSign: Boolean = senderX509Cert != null && senderPrivateKey != null
-                    Log.d(TAG, "isEncrypt=$isEncrypt, isSign=$isSign")
                     val result = when {
                         isEncrypt && isSign -> smimeUtils.sendSignedAndEncryptedEmail()
                         isEncrypt -> smimeUtils.sendEncryptedEmail()

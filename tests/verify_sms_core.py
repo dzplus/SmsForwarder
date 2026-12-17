@@ -33,6 +33,22 @@ assert 'R.string.tag_phone_area), "", encoderName' in read("entity/MsgInfo.kt")
 assert 'R.string.insert_tag_phone_area' not in read("App.kt")
 assert 'INSERT INTO "Frpc" VALUES' not in read("database/AppDatabase.kt").split(".addMigrations(")[0]
 assert 'Frpc::class' in read("database/AppDatabase.kt") and 'Task::class' in read("database/AppDatabase.kt")
+# Diagnostic traces must not be written or replayed; status and retry still exist.
+assert not (code / "utils/interceptor/LoggingInterceptor.kt").exists()
+assert "FileWriter" not in read("utils/Log.kt")
+assert "SUMMARY_ONLY" in read("workers/UpdateLogsWorker.kt")
+assert ".updateStatus(" in read("workers/UpdateLogsWorker.kt")
+assert ".updateResponse(" not in read("workers/UpdateLogsWorker.kt")
+assert "fun retrySendMsg(" in read("utils/SendUtils.kt")
+for file in ("database/entity/Rule.kt", "utils/RuleLine.kt", "utils/RuleLineUtils.kt"):
+    assert "Log.i(" not in read(file)
+    assert "logg(" not in read(file)
+assert "fun rematchSendMsg(" in read("utils/SendUtils.kt")
+for sender in ("Email", "Sms", "Socket", "Webhook", "WeworkAgent", "WeworkRobot"):
+    source = read(f"utils/sender/{sender}Utils.kt")
+    assert "LoggingInterceptor" not in source
+    assert "e.displayMessage)" not in source
+    assert not re.search(r"updateLogs\(logId,\s*\w+,\s*(response|message|result.second)\)", source)
 for xml in (main / "res").rglob("*.xml"):
     ET.parse(xml)
 print("SMS Core: UI/dispatch parity, channel IDs, entry points, permissions and XML passed")

@@ -8,7 +8,6 @@ import cn.ppps.forwarder.R
 import cn.ppps.forwarder.database.entity.Rule
 import cn.ppps.forwarder.entity.MsgInfo
 import cn.ppps.forwarder.entity.setting.SmsSetting
-import cn.ppps.forwarder.utils.Log
 import cn.ppps.forwarder.utils.PhoneUtils
 import cn.ppps.forwarder.utils.SendUtils
 import cn.ppps.forwarder.utils.SettingUtils
@@ -55,7 +54,6 @@ class SmsUtils {
             if (App.SimInfoList.isEmpty()) {
                 App.SimInfoList = PhoneUtils.getSimMultiInfo()
             }
-            Log.d(TAG, App.SimInfoList.toString())
 
             //替换 {{来源号码}} 标签
             val mobiles = setting.mobiles.replace(getString(R.string.tag_from), msgInfo.from)
@@ -67,7 +65,7 @@ class SmsUtils {
                 SendUtils.updateLogs(logId, 2, getString(R.string.request_succeeded))
                 SendUtils.senderLogic(2, msgInfo, rule, senderIndex, msgId)
             } else {
-                SendUtils.updateLogs(logId, 0, res)
+                SendUtils.updateLogs(logId, 0, "SMS could not be submitted")
                 SendUtils.senderLogic(0, msgInfo, rule, senderIndex, msgId)
             }
         }

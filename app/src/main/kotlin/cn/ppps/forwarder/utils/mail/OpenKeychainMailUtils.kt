@@ -51,7 +51,6 @@ class OpenKeychainMailUtils(
         val signed = if (signKeyId != 0L) "signed and " else ""
         Pair(true, "OpenKeychain ${signed}encrypted email sent successfully")
     } catch (e: Exception) {
-        e.printStackTrace()
         Pair(false, "Failed to send OpenKeychain encrypted email: ${e.message ?: e.toString()}")
     }
 
