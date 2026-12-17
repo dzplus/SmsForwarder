@@ -7,6 +7,7 @@ import androidx.work.workDataOf
 import cn.ppps.forwarder.R
 import cn.ppps.forwarder.core.Core
 import cn.ppps.forwarder.forwarding.ForwardingPolicy
+import cn.ppps.forwarder.forwarding.WebhookOutbox
 import cn.ppps.forwarder.database.entity.MsgAndLogs
 import cn.ppps.forwarder.database.entity.Rule
 import cn.ppps.forwarder.entity.MsgInfo
@@ -49,10 +50,31 @@ object SendUtils {
         WorkManager.getInstance(XUtil.getContext()).enqueue(request)
     }
 
+    internal fun isGlobalQuiet(): Boolean =
+        SettingUtils.silentPeriodStart != SettingUtils.silentPeriodEnd &&
+            DataProvider.isCurrentTimeInPeriod(SettingUtils.silentPeriodStart, SettingUtils.silentPeriodEnd)
+
+    internal fun isRuleQuiet(rule: Rule): Boolean {
+        val days = rule.silentDayOfWeek.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
+        val hasPeriod = rule.silentPeriodStart != rule.silentPeriodEnd
+        return ForwardingPolicy.isQuiet(
+            days, Calendar.getInstance().get(Calendar.DAY_OF_WEEK), hasPeriod,
+            hasPeriod && DataProvider.isCurrentTimeInPeriod(rule.silentPeriodStart, rule.silentPeriodEnd)
+        )
+    }
+
     //重试发送消息
-    fun retrySendMsg(logId: Long) {
-        val item = Core.logs.getOne(logId)
-        if (item.msg.type != "sms") return
+    internal fun retrySendMsg(logId: Long): WebhookOutbox.ManualResult {
+        val item = Core.logs.findOne(logId) ?: return WebhookOutbox.ManualResult.NOT_AVAILABLE
+        if (item.msg.type != "sms") return WebhookOutbox.ManualResult.NOT_AVAILABLE
+        val context = XUtil.getContext()
+        val outbox = WebhookOutbox(context)
+        if (item.sender.type == TYPE_WEBHOOK) {
+            val (result, key) = outbox.registerManual(logId)
+            if (key != null) WebhookDeliveryWorker.enqueue(context, key)
+            return result
+        }
+        if (outbox.hasActive(logId)) return WebhookOutbox.ManualResult.ALREADY_QUEUED
         val msgInfo = MsgInfo(item.msg.type, item.msg.from, item.msg.content, item.msg.time, item.msg.simInfo, item.msg.simSlot, item.msg.subId)
 
         var senderIndex = -1
@@ -63,10 +85,10 @@ object SendUtils {
             }
         }
 
-        if (senderIndex < 0) return
-        val rule = item.rule
-        rule.senderLogic = SENDER_LOGIC_RETRY
+        if (senderIndex < 0) return WebhookOutbox.ManualResult.NOT_AVAILABLE
+        val rule = item.rule.copy(senderLogic = SENDER_LOGIC_RETRY)
         sendMsgSender(msgInfo, rule, senderIndex, logId, item.msg.id)
+        return WebhookOutbox.ManualResult.QUEUED
     }
 
     //匹配发送通道发送消息
@@ -83,12 +105,7 @@ object SendUtils {
 
             //免打扰(禁用转发)：日期段 与 时间段 为「与」关系，且至少配置一项才生效
             //未配置星期视为「不限星期」，未配置时段视为「不限时段」，二者都命中才拦截
-            val silentDays = rule.silentDayOfWeek.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
-            val hasPeriod = rule.silentPeriodStart != rule.silentPeriodEnd
-            if (ForwardingPolicy.isQuiet(
-                silentDays, Calendar.getInstance().get(Calendar.DAY_OF_WEEK), hasPeriod,
-                hasPeriod && DataProvider.isCurrentTimeInPeriod(rule.silentPeriodStart, rule.silentPeriodEnd)
-            )) {
+            if (isRuleQuiet(rule)) {
                 Log.d(TAG, "免打扰(禁用转发)时间段")
                 updateLogs(logId, 0, getString(R.string.silent_time_period))
                 senderLogic(0, msgInfo, rule, senderIndex, msgId)
@@ -102,14 +119,12 @@ object SendUtils {
                 }
 
                 TYPE_WEBHOOK -> {
-                    if (logId > 0L && msgId > 0L) {
-                        WebhookDeliveryWorker.enqueue(XUtil.getContext(), logId, rule)
-                    } else {
-                        val setting = Gson().fromJson(sender.jsonSetting, WebhookSetting::class.java)
-                        WebhookUtils.sendAttempt(setting, msgInfo, rule) { outcome ->
-                            updateLogs(logId, outcome.logStatus, WebhookUtils.summary(outcome))
-                            if (outcome.canAdvance) senderLogic(outcome.logStatus, msgInfo, rule, senderIndex, msgId)
-                        }
+                    // Only synthetic/channel tests lack a saved history row.
+                    check(logId <= 0L && msgId <= 0L) { "Persisted Webhook must use the outbox" }
+                    val setting = Gson().fromJson(sender.jsonSetting, WebhookSetting::class.java)
+                    WebhookUtils.sendAttempt(setting, msgInfo, rule) { outcome ->
+                        updateLogs(logId, outcome.logStatus, WebhookUtils.summary(outcome))
+                        if (outcome.canAdvance) senderLogic(outcome.logStatus, msgInfo, rule, senderIndex, msgId)
                     }
                 }
 

@@ -346,7 +346,7 @@
     <string name="tip_number_only_error_message">數字必須大於0！</string>
     <string name="regexp_number_only" tools:ignore="TypographyDashes,Typos">^[1-9]?\\d+$</string>
     <string name="retry_interval">請求重試機制</string>
-    <string name="retry_interval_tips">次數=0禁用,逐次遞增</string>
+    <string name="retry_interval_tips">次數=0停用，逐次遞增；Webhook 不自動重傳</string>
     <string name="filtering_duplicate_messages">自動過濾多久內重複消息</string>
     <string name="filtering_duplicate_messages_tips">0=禁用，判斷重複：類型+來源+內容</string>
     <string name="forward_sms">轉發簡訊廣播</string>
@@ -1260,4 +1260,6 @@
     <string name="import_sms_backup_confirm">匯入會取代現有簡訊規則和傳送通道，並清除轉發記錄。要繼續嗎？</string>
     <string name="sms_backup_title">簡訊設定備份</string>
     <string name="sms_backup_description">備份包含簡訊規則和傳送通道（可能含憑據），不包含轉發記錄。請妥善保管檔案。</string>
+    <string name="webhook_already_queued">該通道已有傳送任務</string>
+    <string name="webhook_not_available">此記錄已刪除，或傳送通道無法使用</string>
 </resources>

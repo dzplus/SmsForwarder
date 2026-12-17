@@ -50,6 +50,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
+import cn.ppps.forwarder.workers.WebhookRecoveryWorker
 
 @Suppress("DEPRECATION")
 class App : Application(), CactusCallback, Configuration.Provider by Core {
@@ -117,6 +118,7 @@ class App : Application(), CactusCallback, Configuration.Provider by Core {
             initLibs()
 
             WorkManager.initialize(this, Configuration.Builder().build())
+            WebhookRecoveryWorker.schedule(this)
 
             //启动前台服务
             val foregroundServiceIntent = Intent(this, ForegroundService::class.java)

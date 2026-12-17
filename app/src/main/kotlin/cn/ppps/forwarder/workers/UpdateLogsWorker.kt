@@ -5,7 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.google.gson.Gson
 import cn.ppps.forwarder.R
-import cn.ppps.forwarder.core.Core
+import cn.ppps.forwarder.database.AppDatabase
 import cn.ppps.forwarder.entity.result.SendResponse
 import cn.ppps.forwarder.utils.Log
 import cn.ppps.forwarder.utils.Worker
@@ -33,7 +33,8 @@ class UpdateLogsWorker(context: Context, params: WorkerParameters) : CoroutineWo
                     applicationContext.getString(if (sendResponse.status == 2) R.string.request_succeeded else R.string.request_failed)
                 }
                 val time = DateUtils.getNowString(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()))
-                Core.logs.updateStatus(sendResponse.logId, sendResponse.status, "$detail\nAt $time")
+                AppDatabase.getInstance(applicationContext).logsDao()
+                    .finishLegacy(sendResponse.logId, sendResponse.status, "$detail\nAt $time")
             }
 
             return@withContext Result.success()

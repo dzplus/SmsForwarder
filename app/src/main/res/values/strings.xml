@@ -376,7 +376,7 @@
     <string name="tip_number_only_error_message">数字必须大于0!</string>
     <string name="regexp_number_only" tools:ignore="TypographyDashes,Typos">^[1-9]?\\d+$</string>
     <string name="retry_interval">请求重试机制</string>
-    <string name="retry_interval_tips">次数=0禁用,逐次递增</string>
+    <string name="retry_interval_tips">次数=0禁用，逐次递增；Webhook 不自动重发</string>
     <string name="filtering_duplicate_messages">自动过滤多久内重复消息</string>
     <string name="filtering_duplicate_messages_tips">0=禁用，判断重复：类型+来源+内容</string>
     <string name="forward_sms">转发短信广播</string>
@@ -1289,4 +1289,6 @@
     <string name="import_sms_backup_confirm">导入会替换现有短信规则和发送通道，并清空转发日志。继续吗？</string>
     <string name="sms_backup_title">短信配置备份</string>
     <string name="sms_backup_description">备份包含短信规则和发送通道（可能含凭据），不包含转发历史。请妥善保管文件。</string>
+    <string name="webhook_already_queued">该通道已有发送任务</string>
+    <string name="webhook_not_available">此记录已删除，或发送通道不可用</string>
 </resources>

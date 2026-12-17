@@ -12,6 +12,8 @@ import cn.ppps.forwarder.database.entity.Logs
 import cn.ppps.forwarder.database.entity.Msg
 import cn.ppps.forwarder.database.entity.Rule
 import cn.ppps.forwarder.entity.MsgInfo
+import cn.ppps.forwarder.forwarding.WebhookOutbox
+import cn.ppps.forwarder.utils.TYPE_WEBHOOK
 import cn.ppps.forwarder.utils.DataProvider
 import cn.ppps.forwarder.utils.HistoryUtils
 import cn.ppps.forwarder.utils.Log
@@ -81,7 +83,11 @@ class SendWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 }
 
                 val msg = Msg(0, msgInfo.type, msgInfo.from, msgInfo.content, msgInfo.simSlot, msgInfo.simInfo, msgInfo.subId, msgInfo.callType, time = msgInfo.date)
-                val msgId = Core.msg.insert(msg)
+                val webhookRules = if (isSilentPeriod) emptyList() else
+                    ruleListMatched.filter { it.senderList.firstOrNull()?.type == TYPE_WEBHOOK }
+                val (msgId, dispatchKeys) = WebhookOutbox(applicationContext)
+                    .registerIncoming(id.toString(), msg, webhookRules)
+                dispatchKeys.forEach { WebhookDeliveryWorker.enqueue(applicationContext, it) }
                 for (rule in ruleListMatched) {
                     val sender = rule.senderList.firstOrNull() ?: continue
                     if (isSilentPeriod) {
@@ -89,6 +95,7 @@ class SendWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                         Core.logs.insert(log)
                         continue
                     }
+                    if (sender.type == TYPE_WEBHOOK) continue // Already committed to the outbox.
                     val log = Logs(0, msgInfo.type, msgId, rule.id, sender.id)
                     val logId = Core.logs.insert(log)
                     SendUtils.sendMsgSender(msgInfo, rule, 0, logId, msgId)

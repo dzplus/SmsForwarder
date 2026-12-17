@@ -66,6 +66,14 @@ interface LogsDao {
     @Query("SELECT * FROM Logs WHERE id = :id")
     fun findOne(id: Long): LogsAndRuleAndSender?
 
+    // Legacy/simple transports can complete normally, but cannot overwrite a managed Webhook.
+    @Query("UPDATE Logs SET forward_status=:status, forward_response=" +
+        "CASE WHEN trim(forward_response) IN ('', 'ok') THEN :summary " +
+        "ELSE forward_response || '\n--------------------\n' || :summary END " +
+        "WHERE id=:id AND NOT EXISTS " +
+        "(SELECT 1 FROM WebhookDispatch WHERE log_id=:id AND webhook=1)")
+    fun finishLegacy(id: Long, status: Int, summary: String): Int
+
     @Query("UPDATE Logs SET forward_status=1 WHERE id=:id")
     fun markWebhookPending(id: Long): Int
 

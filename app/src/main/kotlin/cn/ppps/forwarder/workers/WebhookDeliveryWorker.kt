@@ -2,105 +2,140 @@ package cn.ppps.forwarder.workers
 
 import android.content.Context
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import cn.ppps.forwarder.R
-import cn.ppps.forwarder.core.Core
-import cn.ppps.forwarder.database.entity.Rule
+import cn.ppps.forwarder.database.entity.WebhookDispatch
 import cn.ppps.forwarder.entity.MsgInfo
 import cn.ppps.forwarder.entity.setting.WebhookSetting
 import cn.ppps.forwarder.forwarding.WebhookOutcome
-import cn.ppps.forwarder.utils.SENDER_LOGIC_RETRY
+import cn.ppps.forwarder.forwarding.WebhookOutbox
 import cn.ppps.forwarder.utils.SendUtils
-import cn.ppps.forwarder.utils.TYPE_WEBHOOK
 import cn.ppps.forwarder.utils.sender.WebhookUtils
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
-/** A persisted history row is the source of truth; WorkManager carries no message or credentials. */
+/** WorkManager inputs contain only opaque identifiers; live state is claimed in Room. */
 class WebhookDeliveryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val logId = inputData.getLong(LOG_ID, 0)
-        val record = Core.logs.findOne(logId) ?: return@withContext Result.success()
-        if (runAttemptCount > 0) {
-            // A previous process may have sent the request. Never repeat an ambiguous attempt.
-            finish(logId, WebhookOutcome.UNKNOWN)
+        val outbox = WebhookOutbox(applicationContext)
+        val key = inputData.getString(DISPATCH_KEY)
+        if (key == null) {
+            // Compatibility with version 21 work already persisted by the foundation build.
+            val adopted = outbox.adoptLegacy(
+                inputData.getLong("webhookLogId", 0), inputData.getString("webhookRuleKey"),
+                inputData.getBoolean("webhookManual", false), runAttemptCount > 0
+            )
+            if (adopted != null) enqueue(applicationContext, adopted)
             return@withContext Result.success()
         }
-        if (Core.logs.markWebhookPending(logId) != 1) return@withContext Result.success()
+        val job = outbox.find(key) ?: return@withContext Result.success()
+        suspend fun finish(from: Int, outcome: WebhookOutcome, advance: Boolean, reason: String? = null) {
+            val next = outbox.finish(job, from, outcome, advance, reason)
+            if (next != null) enqueue(applicationContext, next)
+        }
+        if (job.stage == WebhookDispatch.FINISHED) return@withContext Result.success()
+        if (job.stage == WebhookDispatch.STARTED) {
+            finish(WebhookDispatch.STARTED, WebhookOutcome.UNKNOWN, false)
+            return@withContext Result.success()
+        }
+        val record = outbox.record(job.logId) ?: return@withContext Result.success()
         val stored = record.msg
         val rule = record.rule
-        if (inputData.getBoolean(MANUAL, false)) rule.senderLogic = SENDER_LOGIC_RETRY
-        val senderIndex = rule.senderList.indexOfFirst { it.id == record.logs.senderId }
-        val sender = rule.senderList.getOrNull(senderIndex)
-        if (stored.type != "sms" || rule.status != 1 || record.sender.status != 1 ||
-            sender == null || sender.type != TYPE_WEBHOOK || sender.status != 1 ||
-            record.sender.type != TYPE_WEBHOOK || record.sender.jsonSetting != sender.jsonSetting ||
-            inputData.getString(RULE_KEY) != fingerprint(rule)
-        ) {
-            finish(logId, WebhookOutcome.REJECTED, "Rule or channel changed; request not sent")
+        val sender = rule.senderList.getOrNull(job.senderIndex)
+        if (stored.type != "sms" || rule.status != 1 || sender == null ||
+            sender.id != record.logs.senderId || sender.type != record.sender.type ||
+            sender.jsonSetting != record.sender.jsonSetting || WebhookOutbox.fingerprint(rule) != job.ruleKey) {
+            finish(WebhookDispatch.QUEUED, WebhookOutcome.NOT_SENT, false, "Rule or channel changed; request not sent")
+            return@withContext Result.success()
+        }
+        if (SendUtils.isGlobalQuiet() || SendUtils.isRuleQuiet(rule)) {
+            finish(WebhookDispatch.QUEUED, WebhookOutcome.NOT_SENT, false,
+                applicationContext.getString(R.string.silent_time_period))
             return@withContext Result.success()
         }
         val message = MsgInfo(stored.type, stored.from, stored.content, stored.time,
             stored.simInfo, stored.simSlot, stored.subId, stored.callType)
+        if (sender.status != 1) {
+            finish(WebhookDispatch.QUEUED, WebhookOutcome.NOT_SENT, true,
+                applicationContext.getString(R.string.sender_disabled))
+            return@withContext Result.success()
+        }
+        if (!job.webhook) {
+            if (!outbox.begin(key)) return@withContext Result.success()
+            SendUtils.sendMsgSender(message, rule, job.senderIndex, job.logId, stored.id)
+            outbox.handedOff(key)
+            return@withContext Result.success()
+        }
+        val setting = try {
+            Gson().fromJson(sender.jsonSetting, WebhookSetting::class.java)
+        } catch (_: RuntimeException) {
+            null
+        }
+        if (setting == null) {
+            finish(WebhookDispatch.QUEUED, WebhookOutcome.NOT_SENT, true)
+            return@withContext Result.success()
+        }
+        val claimed = AtomicBoolean()
+        val quietAtSend = AtomicBoolean()
         val outcome = try {
-            val setting = Gson().fromJson(sender.jsonSetting, WebhookSetting::class.java)
-                ?: throw IllegalArgumentException("Invalid Webhook setting")
             suspendCancellableCoroutine { continuation ->
-                val call = WebhookUtils.sendAttempt(setting, message, rule) { continuation.resume(it) }
+                val call = WebhookUtils.sendAttempt(setting, message, rule, claim = {
+                    // Connection establishment can take time. Check quiet hours and live config
+                    // again at the last boundary before an application request can be written.
+                    val quiet = SendUtils.isGlobalQuiet() || SendUtils.isRuleQuiet(rule)
+                    quietAtSend.set(quiet)
+                    continuation.isActive && !quiet && outbox.beginWebhook(job).also { claimed.set(it) }
+                }) { continuation.resume(it) }
                 continuation.invokeOnCancellation { call.dispose() }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: IllegalArgumentException) {
-            WebhookOutcome.REJECTED
         } catch (_: Exception) {
-            WebhookOutcome.UNKNOWN
+            if (claimed.get()) WebhookOutcome.UNKNOWN else WebhookOutcome.NOT_SENT
         }
-        // One terminal state wins; only its writer can schedule a continuation.
-        if (finish(logId, outcome) && outcome.canAdvance) {
-            SendUtils.senderLogic(outcome.logStatus, message, rule, senderIndex, stored.id)
-        }
+        finish(if (claimed.get()) WebhookDispatch.STARTED else WebhookDispatch.QUEUED, outcome,
+            !quietAtSend.get(), if (quietAtSend.get()) applicationContext.getString(R.string.silent_time_period) else null)
         Result.success()
     }
 
-    private fun finish(logId: Long, result: WebhookOutcome, reason: String = WebhookUtils.summary(result)): Boolean {
-        val detail = reason.ifBlank { applicationContext.getString(R.string.request_succeeded) }
-        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
-        return Core.logs.finishWebhook(logId, result.logStatus, "$detail\nAt $time") == 1
+    companion object {
+        private const val DISPATCH_KEY = "dispatchKey"
+
+        internal fun enqueue(context: Context, key: String) {
+            val work = OneTimeWorkRequestBuilder<WebhookDeliveryWorker>()
+                .setInputData(workDataOf(DISPATCH_KEY to key)).build()
+            WorkManager.getInstance(context).enqueueUniqueWork("webhook-dispatch:$key", ExistingWorkPolicy.KEEP, work)
+        }
+    }
+}
+
+/** Repairs the gap between committing to Room and WorkManager accepting a wake-up. */
+class WebhookRecoveryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val outbox = WebhookOutbox(applicationContext)
+        outbox.unfinishedKeys().forEach { WebhookDeliveryWorker.enqueue(applicationContext, it) }
+        Result.success()
     }
 
     companion object {
-        private const val LOG_ID = "webhookLogId"
-        private const val RULE_KEY = "webhookRuleKey"
-        private const val MANUAL = "webhookManual"
-
-        internal fun enqueue(context: Context, logId: Long, rule: Rule) {
-            val work = OneTimeWorkRequestBuilder<WebhookDeliveryWorker>().setInputData(workDataOf(
-                LOG_ID to logId, RULE_KEY to fingerprint(rule), MANUAL to (rule.senderLogic == SENDER_LOGIC_RETRY)
-            )).build()
-            WorkManager.getInstance(context).enqueueUniqueWork("webhook-history-$logId", ExistingWorkPolicy.KEEP, work)
+        internal fun schedule(context: Context) {
+            val manager = WorkManager.getInstance(context)
+            manager.enqueueUniqueWork("webhook-outbox-startup", ExistingWorkPolicy.KEEP,
+                OneTimeWorkRequestBuilder<WebhookRecoveryWorker>().build())
+            manager.enqueueUniquePeriodicWork("webhook-outbox-periodic", ExistingPeriodicWorkPolicy.KEEP,
+                PeriodicWorkRequestBuilder<WebhookRecoveryWorker>(15, TimeUnit.MINUTES).build())
         }
-
-        private fun fingerprint(rule: Rule): String = MessageDigest.getInstance("SHA-256")
-            .digest(Gson().toJson(listOf(
-                rule.id, rule.type, rule.filed, rule.check, rule.value, rule.senderId,
-                rule.smsTemplate, rule.regexReplace, rule.simSlot, rule.status, rule.senderLogic,
-                rule.silentPeriodStart, rule.silentPeriodEnd, rule.silentDayOfWeek, rule.title,
-                rule.senderList.map { listOf(it.id, it.type, it.status, it.jsonSetting) }
-            )).toByteArray(StandardCharsets.UTF_8))
-            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 }

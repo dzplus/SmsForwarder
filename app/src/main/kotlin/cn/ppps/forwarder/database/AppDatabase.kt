@@ -13,6 +13,7 @@ import cn.ppps.forwarder.database.dao.MsgDao
 import cn.ppps.forwarder.database.dao.RuleDao
 import cn.ppps.forwarder.database.dao.SenderDao
 import cn.ppps.forwarder.database.dao.TaskDao
+import cn.ppps.forwarder.database.dao.WebhookDispatchDao
 import cn.ppps.forwarder.database.entity.Frpc
 import cn.ppps.forwarder.database.entity.Logs
 import cn.ppps.forwarder.database.entity.LogsDetail
@@ -20,15 +21,16 @@ import cn.ppps.forwarder.database.entity.Msg
 import cn.ppps.forwarder.database.entity.Rule
 import cn.ppps.forwarder.database.entity.Sender
 import cn.ppps.forwarder.database.entity.Task
+import cn.ppps.forwarder.database.entity.WebhookDispatch
 import cn.ppps.forwarder.database.ext.ConvertersDate
 import cn.ppps.forwarder.utils.DATABASE_NAME
 import cn.ppps.forwarder.utils.SettingUtils
 import cn.ppps.forwarder.utils.TAG_LIST
 
 @Database(
-    entities = [Frpc::class, Msg::class, Logs::class, Rule::class, Sender::class, Task::class],
+    entities = [Frpc::class, Msg::class, Logs::class, Rule::class, Sender::class, Task::class, WebhookDispatch::class],
     views = [LogsDetail::class],
-    version = 21,
+    version = 22,
     exportSchema = false
 )
 @TypeConverters(ConvertersDate::class)
@@ -40,6 +42,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun ruleDao(): RuleDao
     abstract fun senderDao(): SenderDao
     abstract fun taskDao(): TaskDao
+    abstract fun webhookDispatchDao(): WebhookDispatchDao
 
     companion object {
         @Volatile
@@ -76,6 +79,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_18_19,
                     MIGRATION_19_20,
                     MIGRATION_20_21,
+                    MIGRATION_21_22,
                 )
 
             /*if (BuildConfig.DEBUG) {
@@ -429,6 +433,27 @@ CREATE TABLE "Task" (
         private val MIGRATION_20_21 = object : Migration(20, 21) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("Alter table rule add column title TEXT NOT NULL DEFAULT '' ")
+            }
+        }
+
+        internal val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS WebhookDispatch (
+                        "key" TEXT NOT NULL PRIMARY KEY,
+                        log_id INTEGER NOT NULL,
+                        sender_index INTEGER NOT NULL,
+                        rule_key TEXT NOT NULL,
+                        manual INTEGER NOT NULL,
+                        webhook INTEGER NOT NULL,
+                        stage INTEGER NOT NULL,
+                        FOREIGN KEY(log_id) REFERENCES Logs(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_WebhookDispatch_log_id ON WebhookDispatch(log_id)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_WebhookDispatch_stage ON WebhookDispatch(stage)")
             }
         }
 

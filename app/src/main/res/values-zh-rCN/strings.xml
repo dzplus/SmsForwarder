@@ -346,7 +346,7 @@
     <string name="tip_number_only_error_message">数字必须大于0!</string>
     <string name="regexp_number_only" tools:ignore="TypographyDashes,Typos">^[1-9]?\\d+$</string>
     <string name="retry_interval">请求重试机制</string>
-    <string name="retry_interval_tips">次数=0禁用,逐次递增</string>
+    <string name="retry_interval_tips">次数=0禁用，逐次递增；Webhook 不自动重发</string>
     <string name="filtering_duplicate_messages">自动过滤多久内重复消息</string>
     <string name="filtering_duplicate_messages_tips">0=禁用，判断重复：类型+来源+内容</string>
     <string name="forward_sms">转发短信广播</string>

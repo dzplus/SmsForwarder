@@ -49,6 +49,7 @@ internal object ForwardingPolicy {
 internal enum class WebhookOutcome(val logStatus: Int, val canAdvance: Boolean) {
     ACCEPTED(2, true),
     REJECTED(0, true),
+    NOT_SENT(0, true),
     UNKNOWN(0, false);
 
     companion object {

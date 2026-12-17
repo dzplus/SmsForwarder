@@ -8,6 +8,8 @@ import cn.ppps.forwarder.core.Core
 import cn.ppps.forwarder.database.entity.Logs
 import cn.ppps.forwarder.database.entity.Rule
 import cn.ppps.forwarder.entity.MsgInfo
+import cn.ppps.forwarder.forwarding.WebhookOutbox
+import cn.ppps.forwarder.utils.TYPE_WEBHOOK
 import cn.ppps.forwarder.utils.SendUtils
 import cn.ppps.forwarder.utils.Worker
 import kotlinx.coroutines.Dispatchers
@@ -25,8 +27,13 @@ class SendLogicWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val msgId = inputData.getLong(Worker.MSG_ID, 0L)
 
         val rule = Gson().fromJson(ruleJson, Rule::class.java) ?: return@withContext Result.failure()
-        if (senderIndex >= rule.senderList.size) return@withContext Result.failure()
+        if (senderIndex !in rule.senderList.indices) return@withContext Result.failure()
         val sender = rule.senderList[senderIndex]
+        if (sender.type == TYPE_WEBHOOK && msgId > 0 && rule.id > 0) {
+            val key = WebhookOutbox(applicationContext).registerHop(msgId, rule, senderIndex)
+            WebhookDeliveryWorker.enqueue(applicationContext, key)
+            return@withContext Result.success()
+        }
         var logId = 0L
         if (msgId > 0 && rule.id > 0) {
             val log = Logs(0, rule.type, msgId, rule.id, sender.id)

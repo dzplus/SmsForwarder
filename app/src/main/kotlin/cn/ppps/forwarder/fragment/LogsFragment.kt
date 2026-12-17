@@ -25,6 +25,7 @@ import cn.ppps.forwarder.database.viewmodel.BaseViewModelFactory
 import cn.ppps.forwarder.database.viewmodel.MsgViewModel
 import cn.ppps.forwarder.databinding.FragmentLogsBinding
 import cn.ppps.forwarder.utils.Log
+import cn.ppps.forwarder.forwarding.WebhookOutbox
 import cn.ppps.forwarder.utils.SendUtils
 import cn.ppps.forwarder.utils.XToastUtils
 import com.scwang.smartrefresh.layout.api.RefreshLayout
@@ -182,8 +183,11 @@ class LogsFragment : BaseFragment<FragmentLogsBinding?>(), MsgPagingAdapter.OnIt
             .cancelable(true)
             .negativeText(R.string.resend)
             .onNegative { _: MaterialDialog?, _: DialogAction? ->
-                XToastUtils.toast(R.string.resend_toast)
-                SendUtils.retrySendMsg(item.id)
+                when (SendUtils.retrySendMsg(item.id)) {
+                    WebhookOutbox.ManualResult.QUEUED -> XToastUtils.toast(R.string.resend_toast)
+                    WebhookOutbox.ManualResult.ALREADY_QUEUED -> XToastUtils.info(R.string.webhook_already_queued)
+                    WebhookOutbox.ManualResult.NOT_AVAILABLE -> XToastUtils.warning(R.string.webhook_not_available)
+                }
             }
             .show()
     }

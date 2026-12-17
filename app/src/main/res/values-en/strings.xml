@@ -345,7 +345,7 @@
     <string name="tip_number_only_error_message">Number must be greater than 0!</string>
     <string name="regexp_number_only" tools:ignore="TypographyDashes,Typos">^[1-9]?\\d+$</string>
     <string name="retry_interval">Retry Interval</string>
-    <string name="retry_interval_tips">Disabled when times = 0,\nthe interval is incremented</string>
+    <string name="retry_interval_tips">Disabled at 0; delay increases per retry. Webhook does not retry automatically.</string>
     <string name="filtering_duplicate_messages">Filter Duplicate Messages</string>
     <string name="filtering_duplicate_messages_tips">0=disabled, judge duplicate: type+source+content</string>
     <string name="forward_sms">Forward Sms</string>
@@ -1258,4 +1258,6 @@
     <string name="import_sms_backup_confirm">Replace existing SMS rules and channels and clear forwarding history?</string>
     <string name="sms_backup_title">SMS configuration backup</string>
     <string name="sms_backup_description">The backup contains SMS rules and channels, which may include credentials. It does not contain forwarding history. Keep the file private.</string>
+    <string name="webhook_already_queued">This delivery is already queued or in progress</string>
+    <string name="webhook_not_available">The history record or channel is no longer available</string>
 </resources>

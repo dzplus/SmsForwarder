@@ -69,7 +69,7 @@ assert 'Frpc::class' in read("database/AppDatabase.kt") and 'Task::class' in rea
 assert not (code / "utils/interceptor/LoggingInterceptor.kt").exists()
 assert "FileWriter" not in read("utils/Log.kt")
 assert "SUMMARY_ONLY" in read("workers/UpdateLogsWorker.kt")
-assert ".updateStatus(" in read("workers/UpdateLogsWorker.kt")
+assert ".finishLegacy(" in read("workers/UpdateLogsWorker.kt")
 assert ".updateResponse(" not in read("workers/UpdateLogsWorker.kt")
 assert "fun retrySendMsg(" in read("utils/SendUtils.kt")
 for file in ("database/entity/Rule.kt", "utils/RuleLine.kt", "utils/RuleLineUtils.kt"):
@@ -81,12 +81,18 @@ for sender in ("Email", "Sms", "Socket", "Webhook", "WeworkAgent", "WeworkRobot"
     assert "LoggingInterceptor" not in source
     assert "e.displayMessage)" not in source
     assert not re.search(r"updateLogs\(logId,\s*\w+,\s*(response|message|result.second)\)", source)
-# First delivery slice uses a keyed Room record; other workers retain their existing format.
+# Webhook delivery uses a durable keyed outbox; other transports retain their request formats.
 webhook_worker = read("workers/WebhookDeliveryWorker.kt")
 assert "ExistingWorkPolicy.KEEP" in webhook_worker
 assert "Worker.SEND_MSG_INFO" not in webhook_worker and "Worker.RULE" not in webhook_worker
-assert "runAttemptCount > 0" in webhook_worker
-assert "finishWebhook(" in webhook_worker
+assert webhook_worker.count("runAttemptCount > 0") == 1 and "adoptLegacy(" in webhook_worker
+assert "outbox.beginWebhook(job)" in webhook_worker and "outbox.finish(" in webhook_worker
+assert "isGlobalQuiet()" in webhook_worker and "isRuleQuiet(" in webhook_worker
+assert "enqueueUniquePeriodicWork" in webhook_worker
+assert "withTransaction" in read("forwarding/WebhookOutbox.kt")
+assert "finishWebhook(" in read("forwarding/WebhookOutbox.kt")
+assert "addNetworkInterceptor(exchange)" in read("utils/sender/WebhookUtils.kt")
+assert "first.compareAndSet(false, true)" in read("forwarding/WebhookExchange.kt")
 assert not (code / "utils/interceptor/NoContentInterceptor.kt").exists()
 assert ".retryCount(0)" in read("utils/sender/WebhookUtils.kt")
 for xml in (main / "res").rglob("*.xml"):

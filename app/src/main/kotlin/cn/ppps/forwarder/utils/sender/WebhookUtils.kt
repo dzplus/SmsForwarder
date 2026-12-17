@@ -8,6 +8,7 @@ import cn.ppps.forwarder.entity.MsgInfo
 import cn.ppps.forwarder.entity.setting.WebhookSetting
 import cn.ppps.forwarder.utils.AppUtils
 import cn.ppps.forwarder.forwarding.WebhookOutcome
+import cn.ppps.forwarder.forwarding.WebhookExchange
 import cn.ppps.forwarder.utils.SendUtils
 import cn.ppps.forwarder.utils.SettingUtils
 import cn.ppps.forwarder.utils.interceptor.BasicAuthInterceptor
@@ -29,7 +30,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import io.reactivex.disposables.Disposable
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -47,6 +47,7 @@ class WebhookUtils {
         internal fun summary(outcome: WebhookOutcome): String = when (outcome) {
             WebhookOutcome.ACCEPTED -> ""
             WebhookOutcome.REJECTED -> "Response did not match or HTTP request was rejected"
+            WebhookOutcome.NOT_SENT -> "Request was not sent; check the connection or settings"
             WebhookOutcome.UNKNOWN -> "Delivery unknown; not retried automatically"
         }
 
@@ -54,6 +55,7 @@ class WebhookUtils {
             setting: WebhookSetting,
             msgInfo: MsgInfo,
             rule: Rule?,
+            claim: () -> Boolean = { true },
             complete: (WebhookOutcome) -> Unit
         ): Disposable {
             val from: String = msgInfo.from
@@ -260,38 +262,22 @@ class WebhookUtils {
                 }
             }
 
-            val httpStatus = AtomicInteger(-1)
+            val exchange = WebhookExchange(claim)
             val completed = AtomicBoolean()
             val requiresMatch = setting.response.isNotEmpty()
-            fun finish(outcome: WebhookOutcome) {
-                if (completed.compareAndSet(false, true)) complete(outcome)
+            fun finish(body: String? = null) {
+                if (completed.compareAndSet(false, true)) {
+                    complete(exchange.outcome(requiresMatch, body, setting.response))
+                }
             }
             return request.ignoreHttpsCert()
-                // An ambiguous delivery must not trigger transport-level callback retries.
                 .retryCount(0)
                 .timeStamp(true)
-                .addInterceptor { chain ->
-                    chain.proceed(chain.request()).also { httpStatus.set(it.code()) }
-                }
+                .addNetworkInterceptor(exchange)
                 .execute(object : SimpleCallBack<String>() {
-                    override fun onError(e: ApiException) {
-                        val code = httpStatus.get().takeIf { it > 0 }
-                        val outcome = when {
-                            code != null && code !in 200..299 -> WebhookOutcome.REJECTED
-                            code != null && (!requiresMatch || code == 204) ->
-                                WebhookOutcome.fromHttp(code, requiresMatch, false)
-                            else -> WebhookOutcome.UNKNOWN
-                        }
-                        finish(outcome)
-                    }
-
-                    override fun onSuccess(response: String) {
-                        finish(WebhookOutcome.fromHttp(
-                            httpStatus.get().takeIf { it > 0 },
-                            requiresMatch,
-                            requiresMatch && response.contains(setting.response)
-                        ))
-                    }
+                    override fun onError(e: ApiException) = finish()
+                    override fun onCompleted() = finish()
+                    override fun onSuccess(response: String) = finish(response)
                 })
         }
 
