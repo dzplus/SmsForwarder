@@ -18,7 +18,6 @@ configurations.each { configuration ->
         configuration.dependencies.add(dependencies.create(deps.glide))
         //XUtil工具类
         configuration.dependencies.add(dependencies.create(deps.xlibrary.xutil_core))
-        configuration.dependencies.add(dependencies.create(deps.xlibrary.xutil_sub))
         //XAOP切片
         configuration.dependencies.add(dependencies.create(deps.xlibrary.xaop_runtime))
         //XHttp2

@@ -1,5 +1,7 @@
 """Guardrails for the SMS-only fork; not a replacement for Android tests."""
+from argparse import ArgumentParser
 from pathlib import Path
+from subprocess import check_output
 import re
 import xml.etree.ElementTree as ET
 
@@ -26,8 +28,38 @@ receivers = {x.attrib[android + "name"] for x in app.findall("receiver")}
 services = {x.attrib[android + "name"] for x in app.findall("service")}
 assert receivers == {".receiver.BootCompletedReceiver", ".receiver.SmsReceiver"}
 assert services == {".service.ForegroundService"}
-for name in ("READ_CALL_LOG", "READ_CONTACTS", "ACCESS_FINE_LOCATION", "MANAGE_EXTERNAL_STORAGE"):
-    assert not any(x.attrib[android + "name"].endswith("." + name) for x in manifest.getroot().findall("uses-permission"))
+tools = "{http://schemas.android.com/tools}"
+core_permissions = {
+    "ACCESS_NETWORK_STATE", "ACCESS_WIFI_STATE", "INTERNET", "RECEIVE_BOOT_COMPLETED",
+    "RECEIVE_SMS", "RECEIVE_MMS", "RECEIVE_WAP_PUSH", "READ_SMS", "SEND_SMS",
+    "READ_PHONE_STATE", "READ_PHONE_NUMBERS", "FOREGROUND_SERVICE",
+    "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "POST_NOTIFICATIONS", "VIBRATE",
+}
+
+def system_permissions(names):
+    return {"android.permission." + name for name in names}
+
+declared = {node.attrib[android + "name"] for node in manifest.getroot().findall("uses-permission")
+            if node.get(tools + "node") != "remove"}
+assert declared == system_permissions(core_permissions), declared
+
+parser = ArgumentParser(description=__doc__)
+parser.add_argument("--apk", type=Path, nargs="+", help="Audit permissions after manifest merging")
+parser.add_argument("--aapt", default="aapt", help="Android SDK build-tools aapt executable")
+args = parser.parse_args()
+if args.apk:
+    # XAOP storage permissions remain for the existing Download certificate importer.
+    # Cactus and WorkManager permissions are preserved for their background features.
+    packaged_system = core_permissions | {
+        "GET_TASKS", "WAKE_LOCK", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE",
+    }
+    for apk in args.apk:
+        dump = check_output([args.aapt, "dump", "permissions", str(apk)], text=True)
+        package = re.search(r"^package:\s*(\S+)$", dump, re.M).group(1)
+        actual = set(re.findall(r"^uses-permission:\s+name='([^']+)'", dump, re.M))
+        expected = system_permissions(packaged_system) | {package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
+        assert actual == expected, f"{apk}: unexpected={sorted(actual - expected)}, missing={sorted(expected - actual)}"
+        print(f"APK permission audit passed: {apk.name} ({len(actual)} permissions)")
 assert "getPhoneArea(" not in read("utils/PhoneUtils.kt")
 assert 'R.string.tag_phone_area), "", encoderName' in read("entity/MsgInfo.kt")
 assert 'R.string.insert_tag_phone_area' not in read("App.kt")
